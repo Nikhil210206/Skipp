@@ -6,8 +6,11 @@ import { prefersReducedMotion } from "@/lib/motion";
 /**
  * THE GLASS. One real piece of glass per screen, from Nikhil's Style 2: a soft
  * pebble that bends whatever is under it, splits colour slightly at its edge,
- * and carries a fresnel rim and two speculars. It drifts, follows a finger with
- * a lag, and leans as the page scrolls.
+ * and carries a fresnel rim and two speculars. It drifts and leans as the page
+ * scrolls, and it can be PICKED UP: drag it anywhere in its box and it stays
+ * where you leave it (for this visit), so it is never stuck over something
+ * you want to read. It used to chase the cursor and the finger instead, which
+ * on a phone meant a tap anywhere dragged the glass straight onto the figure.
  *
  * **It is a lens over the real page, not a picture of it.** The canvas is
  * transparent everywhere except inside the pebble, so every word outside the
@@ -212,17 +215,24 @@ function paint(
   ctx.globalAlpha = 1;
 }
 
+/** Where each lens was left this visit, as fractions of its box. */
+const parked = new Map<string, { fx: number; fy: number }>();
+
 export default function GlassLens({
   shape,
   glows,
   ground = "--color-ink-0",
+  id,
 }: {
   shape: Shape;
   glows: Glow[];
   /** The custom property holding the host's own ground. */
   ground?: string;
+  /** Names the lens, so where it was dragged to survives a tab change. */
+  id?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
   // Read inside the effect without making it rebuild the context.
   const config = useRef({ shape, glows, ground });
   useEffect(() => {
@@ -231,8 +241,9 @@ export default function GlassLens({
 
   useEffect(() => {
     const cv = ref.current;
+    const handle = handleRef.current;
     const host = cv?.parentElement;
-    if (!cv || !host) return;
+    if (!cv || !host || !handle) return;
     const gl = cv.getContext("webgl", { premultipliedAlpha: true, antialias: false, alpha: true });
     const tex2d = document.createElement("canvas").getContext("2d");
     if (!gl || !tex2d) {
@@ -321,20 +332,23 @@ export default function GlassLens({
     const pos = { x: 0, y: 0 };
     const vel = { x: 0, y: 0 };
     let placed = false;
-    let pointer: { x: number; y: number; at: number } | null = null;
+    // Being carried: the finger's point, less where on the glass it took hold.
+    let drag: { x: number; y: number; ox: number; oy: number; id: number } | null = null;
+    const park = id ? parked.get(id) : undefined;
+    let rest = park ? { ...park } : null;
 
     const draw = (t: number) => {
       const { shape: sh } = config.current;
       const hw = sh.hw * W;
       const hh = sh.hh * W;
-      const restX = sh.x * W;
-      const restY = sh.y * H;
+      const restX = (rest?.fx ?? sh.x) * W;
+      const restY = (rest?.fy ?? sh.y) * H;
       const amp = sh.drift * W;
       let tx = restX + (reduced ? 0 : Math.sin(t * 0.00031) * amp);
       let ty = restY + (reduced ? 0 : Math.cos(t * 0.00023) * amp * 0.7);
-      if (pointer && t - pointer.at < 2600) {
-        tx = pointer.x;
-        ty = pointer.y;
+      if (drag) {
+        tx = drag.x - drag.ox;
+        ty = drag.y - drag.oy;
       }
       // Kept inside the host, so the texture always has something to bend.
       tx = Math.min(W - hw * 0.92, Math.max(hw * 0.92, tx));
@@ -344,8 +358,10 @@ export default function GlassLens({
         pos.y = ty;
         placed = true;
       }
-      const nx = pos.x + (tx - pos.x) * 0.06;
-      const ny = pos.y + (ty - pos.y) * 0.06;
+      // Carried, it keeps up with the finger; left alone, it drifts lazily.
+      const k = drag ? 0.35 : 0.06;
+      const nx = pos.x + (tx - pos.x) * k;
+      const ny = pos.y + (ty - pos.y) * k;
       vel.x = vel.x * 0.85 + (nx - pos.x) * 0.15;
       vel.y = vel.y * 0.85 + (ny - pos.y) * 0.15;
       pos.x = nx;
@@ -366,6 +382,10 @@ export default function GlassLens({
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // The handle you take hold of rides on the glass.
+      handle.style.transform = `translate3d(${pos.x - hw}px,${pos.y - hh}px,0)`;
+      handle.style.width = `${hw * 2}px`;
+      handle.style.height = `${hh * 2}px`;
     };
 
     const frame = (t: number) => {
@@ -375,7 +395,7 @@ export default function GlassLens({
       // up) the texture follows every frame; after that, only when told to.
       if (dirty || t - born < 1600) upload();
       draw(t);
-      if (!reduced && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if ((!reduced || drag) && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const kick = () => {
       if (!raf && !lost) raf = requestAnimationFrame(frame);
@@ -412,15 +432,49 @@ export default function GlassLens({
     const onScroll = () => kick();
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    // A finger or a cursor pulls the glass after it, with a lag.
-    const onMove = (e: PointerEvent) => {
-      if (reduced) return;
+    // Pick it up, carry it, put it down. Only a touch that starts ON the
+    // glass takes it, so the rest of the box still scrolls the page.
+    const local = (e: PointerEvent) => {
       const b = host.getBoundingClientRect();
-      pointer = { x: e.clientX - b.left, y: e.clientY - b.top, at: performance.now() };
+      return { x: e.clientX - b.left, y: e.clientY - b.top };
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const p = local(e);
+      drag = { x: p.x, y: p.y, ox: p.x - pos.x, oy: p.y - pos.y, id: e.pointerId };
+      try {
+        handle.setPointerCapture(e.pointerId);
+      } catch {
+        /* a synthetic pointer cannot be captured; the drag still works */
+      }
+      handle.dataset.grabbing = "";
+      e.preventDefault();
       kick();
     };
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerdown", onMove);
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const p = local(e);
+      drag.x = p.x;
+      drag.y = p.y;
+      kick();
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { shape: sh } = config.current;
+      const hw = sh.hw * W;
+      const hh = sh.hh * W;
+      const x = Math.min(W - hw * 0.92, Math.max(hw * 0.92, drag.x - drag.ox));
+      const y = Math.min(H - hh * 0.92, Math.max(hh * 0.92, drag.y - drag.oy));
+      rest = { fx: x / Math.max(1, W), fy: y / Math.max(1, H) };
+      if (id) parked.set(id, rest);
+      drag = null;
+      delete handle.dataset.grabbing;
+      kick();
+    };
+    handle.addEventListener("pointerdown", onDown);
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
 
     const onLost = (e: Event) => {
       e.preventDefault();
@@ -437,8 +491,10 @@ export default function GlassLens({
       mood.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("scroll", onScroll);
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerdown", onMove);
+      handle.removeEventListener("pointerdown", onDown);
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
       cv.removeEventListener("webglcontextlost", onLost);
       // Free what was made, but NEVER lose the context here. A canvas hands
       // back the same context on every getContext call, so a remount (React
@@ -448,14 +504,25 @@ export default function GlassLens({
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
     };
-  }, []);
+  }, [id]);
 
   return (
-    <canvas
-      ref={ref}
-      aria-hidden
-      data-glass-lens
-      className="pointer-events-none absolute inset-0 z-10 size-full"
-    />
+    <>
+      <canvas
+        ref={ref}
+        aria-hidden
+        data-glass-lens
+        className="pointer-events-none absolute inset-0 z-10 size-full"
+      />
+      {/* What you take hold of: invisible, the glass's own size, riding on
+          it. `touch-action: none` so a drag that starts here moves the glass
+          and not the page. */}
+      <div
+        ref={handleRef}
+        aria-hidden
+        data-lens-handle
+        className="absolute left-0 top-0 z-20 cursor-grab rounded-full [touch-action:none] data-[grabbing]:cursor-grabbing"
+      />
+    </>
   );
 }

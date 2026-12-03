@@ -1353,16 +1353,19 @@ html {
   border-inline-width: var(--border-w);
 }
 
-/* `contain`, not `none`. Both stop the browser's own pull to refresh, which is
-   the reason this is here at all, but `none` also kills the rubber-band at the
-   BOTTOM of the page, and that bounce is worth keeping: it is the platform's
-   own, it is free, and it handles the case our JS cannot (scrolling to the end
-   and continuing in one motion, where the gesture began mid page and native
-   scrolling already owns it, so preventDefault is ignored).
+/* `none`, and that reverses an earlier choice on purpose (2026-12-03). It was
+   `contain`, kept for the platform's rubber band at the BOTTOM of a page, and
+   that bounce turned out to be a bug in every theme: on iOS it carries
+   everything in the page's flow up with it, so the floating "Plan a leave"
+   style actions (and, while it was sticky, the tab bar) rode a third of the
+   way up the screen over a band of empty canvas. `none` stops the bounce at
+   both ends; the top never needed it, since pull to refresh is our own.
+   Glass puts its own bounce back at the end of a page (EndCap), drawn rather
+   than borrowed.
 
    Set on <html> as well as <body>, because the scrolling element is <html>. */
 html {
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
 }
 
 /* THE SIGNED-IN COLUMN OWNS ITS HORIZONTAL AXIS.
@@ -1401,8 +1404,8 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  /* We ship our own pull-to-refresh; see the note on <html> above. */
-  overscroll-behavior-y: contain;
+  /* No rubber band at either end; see the note on <html> above. */
+  overscroll-behavior-y: none;
 }
 
 /* Every figure in this app is data: lock the widths so numbers never jitter. */
@@ -2863,4 +2866,392 @@ html[data-theme="glass"][data-glass="night"] main :is(.text-poster, .text-displa
   font-family: var(--font-dots-src), ui-monospace, monospace;
   font-weight: 900;
   letter-spacing: -0.02em;
+}
+
+/* ============================================================
+   GLASS, made of glass (2026-12-03).
+
+   Every control in the look is a frosted pill: a thin film of light, a rim
+   lit along its top edge, and whatever is behind it blurred. Frost needs
+   something behind it to bend, so the page carries soft light of its own
+   (fixed, so it never repaints on scroll), and the floating tab bar, the
+   masthead strip and the cards all sit over it. Style 2's rule is that glows
+   live only behind glass; here everything over them is glass.
+   ============================================================ */
+html[data-theme="glass"] {
+  --glass-fill: rgb(255 255 255 / 0.5);
+  --glass-fill-hi: rgb(255 255 255 / 0.7);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.6),
+    inset 0 -1px 0 rgb(26 28 27 / 0.06);
+  --glass-blur: blur(18px) saturate(1.7);
+  /* The gloss on a filled pill: light along the top, a little weight at the
+     foot. Insets only, never a drop shadow. */
+  --glass-gloss: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    inset 0 -4px 10px rgb(0 0 0 / 0.16);
+  --ambient-1: rgb(255 122 61 / 0.3);
+  --ambient-2: rgb(255 179 92 / 0.28);
+  --ambient-3: rgb(63 163 147 / 0.2);
+}
+html[data-theme="glass"][data-glass="night"] {
+  --glass-fill: rgb(255 255 255 / 0.06);
+  --glass-fill-hi: rgb(255 255 255 / 0.11);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --glass-blur: blur(20px) saturate(1.5);
+  --glass-gloss: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 0 -4px 10px rgb(0 0 0 / 0.22);
+  --ambient-1: rgb(255 106 43 / 0.2);
+  --ambient-2: rgb(122 42 16 / 0.32);
+  --ambient-3: rgb(47 95 87 / 0.26);
+}
+
+/* The page's own light: fixed behind everything, so it is rasterised once. */
+html[data-theme="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 34% at 96% -4%, var(--ambient-1), transparent),
+    radial-gradient(46% 30% at 70% 6%, var(--ambient-2), transparent),
+    radial-gradient(52% 30% at -8% 58%, var(--ambient-3), transparent),
+    radial-gradient(60% 26% at 40% 108%, var(--ambient-1), transparent);
+  will-change: transform;
+}
+/* Attendance's warm light reaches all the way up, behind the masthead. */
+html[data-theme="glass"] body:has(a[href="/attendance"][aria-current="page"])::before {
+  background:
+    radial-gradient(80% 46% at 88% -6%, var(--ambient-1), transparent),
+    radial-gradient(60% 40% at 60% 4%, var(--ambient-2), transparent),
+    radial-gradient(40% 24% at 10% 0%, var(--ambient-3), transparent),
+    radial-gradient(52% 30% at -8% 70%, var(--ambient-3), transparent),
+    radial-gradient(60% 26% at 40% 108%, var(--ambient-1), transparent);
+}
+/* Home keeps a plain ground (black by night, fog by day), on request: the
+   pebble carries the light there, and a lit page behind it was one glow too
+   many. */
+html[data-theme="glass"] body:has(a[href="/dashboard"][aria-current="page"])::before {
+  display: none;
+}
+/* So the light shows through, the column is clear rather than painted. */
+html[data-theme="glass"] main {
+  background: transparent;
+}
+
+/* The masthead strip, once something scrolls under it, is frost. */
+html[data-theme="glass"] [data-scroll-edge] {
+  background: color-mix(in oklab, var(--color-ink-0) 62%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+html[data-theme="glass"] [data-scroll-edge] > div {
+  display: none;
+}
+
+/* ---------- the material, on every control ---------- */
+html[data-theme="glass"] :is(
+    [data-btn]:is([data-variant="secondary"], [data-variant="outline"], [data-variant="danger"]),
+    [data-icon-btn],
+    [data-segmented],
+    [data-chip],
+    [data-glass-pill],
+    [data-glass-card],
+    [data-cal-grid],
+    button[data-do]:not([data-day])
+  ) {
+  background: var(--glass-fill);
+  border-color: transparent;
+  box-shadow: var(--glass-rim);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+html[data-theme="glass"] :is([data-btn][data-variant="secondary"], [data-icon-btn], [data-glass-pill]):hover {
+  background: var(--glass-fill-hi);
+}
+html[data-theme="glass"] [data-btn][data-variant="outline"] {
+  color: var(--color-text-1);
+}
+html[data-theme="glass"] [data-btn][data-variant="danger"] {
+  color: var(--color-risk);
+}
+html[data-theme="glass"] [data-icon-btn]:disabled {
+  opacity: 0.35;
+}
+/* Filled pills (the one action, a chosen segment or day order, the date)
+   get the gloss, so they read as the same glass, dyed. */
+html[data-theme="glass"] :is(
+    [data-btn][data-variant="primary"],
+    [data-segment][aria-selected="true"],
+    button[data-do][aria-pressed="true"]:not([data-day])
+  ) {
+  box-shadow: var(--glass-gloss);
+}
+html[data-theme="glass"] [data-day][aria-pressed="true"]::before {
+  box-shadow: var(--glass-gloss);
+}
+html[data-theme="glass"] button[data-do][aria-pressed="true"]:not([data-day]) {
+  background: var(--color-accent);
+}
+html[data-theme="glass"] [data-segment]:not([aria-selected="true"]) {
+  background: transparent;
+}
+/* A tick box is a small pane of glass too. */
+html[data-theme="glass"] [role="checkbox"] > span[aria-hidden] {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+html[data-theme="glass"] [role="checkbox"][aria-checked="false"] > span[aria-hidden] {
+  border: 1.5px solid color-mix(in oklab, var(--color-text-1) 32%, transparent);
+  box-shadow: var(--glass-rim);
+}
+html[data-theme="glass"] [role="checkbox"][aria-checked="true"] > span[aria-hidden] {
+  box-shadow: var(--glass-gloss);
+}
+html[data-theme="glass"] [role="checkbox"][aria-checked="false"] > span[aria-hidden] {
+  background: var(--glass-fill);
+}
+
+/* Cards are frosted panes, not flat fills. */
+html[data-theme="glass"] [data-glass-card] {
+  border-radius: 28px;
+}
+
+/* The calendar's month is one pane of glass. */
+html[data-theme="glass"] [data-cal-grid] {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 18px 8px 10px;
+  border-radius: 30px;
+}
+
+/* THE FLOATING BAR IS FROSTED. Safe now: the old page transition (a fixed,
+   composited clone that kept changing the backdrop root) is gone, and that
+   was the only reason the bar was ever kept opaque. */
+html[data-theme="glass"] [data-nav] > ul {
+  background: color-mix(in oklab, var(--glass-nav) 70%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+html[data-theme="glass"][data-glass="night"] [data-nav] > ul {
+  background: color-mix(in oklab, #262629 62%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.09);
+}
+html[data-theme="glass"] [data-nav-pill]::before {
+  box-shadow: var(--glass-gloss);
+}
+
+/* The one action floats over the page like the bar does: no painted backing
+   strip, held just above the bar rather than padded down behind it. */
+html[data-theme="glass"] [data-sticky-action] {
+  bottom: calc(var(--nav-h, 58px) + 2px);
+}
+html[data-theme="glass"] [data-sticky-action] > div:first-child {
+  display: none;
+}
+html[data-theme="glass"] [data-sticky-action] > div:last-child {
+  background: transparent;
+  padding-bottom: 10px !important;
+}
+
+/* ---------- the end of a page, in every look ----------
+   The word is clipped at its foot (the box is 0.7em of a 1em line), so it
+   reads as sinking into the bottom of the page. Sized by the width it lives
+   in (`cqw`), so five letters always span the column. Letters carry three
+   nested spans that GSAP owns (drop, stretch, hop); anything a look wants to
+   tilt uses the individual `rotate` property, which composes with them. */
+[data-end-word] {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 40cqw;
+  line-height: 1;
+  height: 0.78em;
+  letter-spacing: -0.065em;
+  color: color-mix(in oklab, var(--color-text-1) 10%, transparent);
+}
+/* Every look but Glass has a solid bar, which would hide the lower half of
+   the letters, so there the word stands ON the bar, cut at its baseline, the
+   p's tails running down behind it. Glass tucks it further, under frost. */
+html:not([data-theme="glass"]) [data-endcap][data-end-tuck] {
+  margin-bottom: -2.5rem;
+}
+/* Ink and the skins: the house wordmark's signature, the second p in the
+   accent, only just. */
+[data-end-word] > [data-end-drop]:last-child {
+  color: color-mix(in oklab, var(--color-accent) 32%, transparent);
+}
+@media (min-width: 1024px) {
+  [data-end-word] {
+    font-size: min(40cqw, 22rem);
+  }
+}
+
+/* GLASS: thin and frosted under the bar. */
+html[data-theme="glass"] [data-end-word] {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 41cqw;
+  height: 0.7em;
+  letter-spacing: -0.06em;
+  color: color-mix(in oklab, var(--color-text-1) 14%, transparent);
+}
+html[data-theme="glass"] [data-end-word] > [data-end-drop]:last-child {
+  color: inherit;
+}
+
+/* BRUTAL: the accent, outlined in black, on a hard offset slab. */
+html[data-theme="brutal"] [data-end-word] {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-size: 36cqw;
+  height: 0.78em;
+  padding-top: 0.06em;
+  color: var(--color-accent);
+  -webkit-text-stroke: 0.025em var(--color-text-1);
+  paint-order: stroke fill;
+  text-shadow: 0.045em 0.045em 0 var(--color-text-1);
+}
+html[data-theme="brutal"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--color-accent);
+}
+
+/* CLAY: puffed up, the masthead's stacked shadows at poster size. */
+html[data-theme="clay"] [data-end-word] {
+  font-family: var(--font-puffy-src), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  font-size: 37cqw;
+  height: 0.78em;
+  padding-top: 0.04em;
+  letter-spacing: -0.02em;
+  color: var(--color-accent);
+  text-shadow:
+    0 -0.012em 0 rgb(255 255 255 / 0.55),
+    0 0.03em 0 color-mix(in srgb, var(--color-accent) 72%, #120a40),
+    0 0.06em 0 color-mix(in srgb, var(--color-accent) 60%, #120a40),
+    0 0.14em 0.2em rgb(70 60 160 / 0.3);
+}
+html[data-theme="clay"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--color-accent);
+}
+
+/* TERMINAL: a prompt that has run out of output, cursor still blinking. */
+html[data-theme="terminal"] [data-end-word] {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 28cqw;
+  height: 0.8em;
+  letter-spacing: -0.04em;
+  color: var(--color-accent);
+  text-shadow: 0 0 0.12em color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+html[data-theme="terminal"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--color-accent);
+}
+html[data-theme="terminal"] [data-end-word]::after {
+  content: "";
+  align-self: flex-start;
+  width: 0.5em;
+  height: 0.62em;
+  margin: 0.12em 0 0 0.08em;
+  background: var(--color-accent);
+  box-shadow: 0 0 0.12em color-mix(in srgb, var(--color-accent) 55%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="terminal"] [data-end-word]::after {
+    animation: end-cursor 1.1s steps(1) infinite;
+  }
+}
+@keyframes end-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+html[data-theme="terminal"] [data-end-copy] p::before {
+  content: "> ";
+  color: var(--color-accent);
+}
+
+/* STONE: the four colours, one a letter, and the last p in plaster. */
+html[data-theme="stone"] [data-end-word] {
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  opacity: 0.88;
+}
+html[data-theme="stone"] [data-end-word] > [data-end-drop]:nth-child(1) { color: var(--ms-red); }
+html[data-theme="stone"] [data-end-word] > [data-end-drop]:nth-child(2) { color: var(--ms-green); }
+html[data-theme="stone"] [data-end-word] > [data-end-drop]:nth-child(3) { color: var(--ms-blue); }
+html[data-theme="stone"] [data-end-word] > [data-end-drop]:nth-child(4) { color: var(--ms-yellow); }
+html[data-theme="stone"] [data-end-word] > [data-end-drop]:nth-child(5) { color: #e6e6df; }
+
+/* REGISTER: the word written into a row of the register's cells. */
+html[data-theme="register"] [data-end-word] {
+  font-family: var(--font-display-src), var(--font-geist-sans), sans-serif;
+  font-weight: 800;
+  font-size: 27cqw;
+  height: 0.86em;
+  letter-spacing: 0;
+  color: var(--color-accent);
+}
+html[data-theme="register"] [data-end-word] > [data-end-drop] {
+  padding: 0.04em 0.1em 0;
+  border: 3px solid var(--look-loud);
+  border-bottom: 0;
+}
+html[data-theme="register"] [data-end-word] > [data-end-drop] + [data-end-drop] {
+  border-left: 0;
+}
+html[data-theme="register"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--look-loud) 22%, transparent);
+}
+
+/* TICKET: torn off along a perforation, the stub in the loud orange. */
+html[data-theme="ticket"] [data-end-stub] {
+  padding-top: 14px;
+  border-top: 3px dashed var(--color-text-1);
+}
+html[data-theme="ticket"] [data-end-word] {
+  font-family: var(--font-ticket-src), var(--font-geist-sans), sans-serif;
+  font-weight: 800;
+  font-size: 27cqw;
+  height: 0.8em;
+  letter-spacing: -0.05em;
+  color: var(--color-text-1);
+}
+html[data-theme="ticket"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--look-loud);
+}
+
+/* ZINE: condensed capitals, stamped by hand, so no two sit straight. */
+html[data-theme="zine"] [data-end-word] {
+  font-family: var(--font-zine-src), var(--font-geist-sans), sans-serif;
+  font-stretch: 62%;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: 44cqw;
+  height: 0.8em;
+  padding-top: 0.05em;
+  letter-spacing: 0.01em;
+  color: var(--color-text-1);
+}
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:last-child {
+  color: var(--color-text-1);
+}
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:nth-child(1) { rotate: -5deg; }
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:nth-child(2) { rotate: 3deg; }
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:nth-child(3) { rotate: -2deg; }
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:nth-child(4) { rotate: 4deg; }
+html[data-theme="zine"] [data-end-word] > [data-end-drop]:nth-child(5) { rotate: -3deg; }
+/* Two glass discs side by side need air between them. */
+html[data-theme="glass"] [data-icon-btn] + [data-icon-btn] {
+  margin-left: 8px;
+}
+/* A floating action sits over moving text, so its frost is thicker: words
+   behind it must never read through the label. */
+html[data-theme="glass"] [data-sticky-action] [data-btn]:not([data-variant="primary"]) {
+  background: rgb(243 244 241 / 0.82);
+}
+html[data-theme="glass"][data-glass="night"] [data-sticky-action] [data-btn]:not([data-variant="primary"]) {
+  background: rgb(28 28 30 / 0.82);
 }

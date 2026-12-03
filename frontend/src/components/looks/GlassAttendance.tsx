@@ -104,7 +104,10 @@ export default function GlassAttendance({ onPlan }: { onPlan: () => void }) {
             <span className="glass-word">overall</span>
           </span>
         </div>
-        <GlassLens glows={LIGHT} shape={{ hw: 0.19, hh: 0.19, round: 1, x: 0.8, y: 0.46, drift: 0.04 }} />
+        {/* Rests up in the right corner over the glow, clear of the figure
+            and its words, and can be picked up and moved if it is ever in
+            the way (a 100% is wider than an 84). */}
+        <GlassLens id="attendance" glows={LIGHT} shape={{ hw: 0.13, hh: 0.13, round: 1, x: 0.85, y: 0.3, drift: 0.025 }} />
       </div>
       <p data-look-in className={`text-[1.0625rem] ${term.isSafe ? "text-text-1" : "text-risk"}`}>
         {advice}
@@ -117,7 +120,7 @@ export default function GlassAttendance({ onPlan }: { onPlan: () => void }) {
         <WeekCard />
 
         {next && (
-          <section data-look-in className="rounded-[28px] bg-ink-1 p-5">
+          <section data-look-in data-glass-card className="rounded-[28px] bg-ink-1 p-5">
             <div className="flex items-start justify-between gap-3">
               <p className="text-[0.9375rem] text-text-2">
                 {cover.label.startsWith("In class") ? "Now" : "Next"}, {next.start}

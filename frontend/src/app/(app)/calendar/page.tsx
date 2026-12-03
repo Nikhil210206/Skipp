@@ -189,7 +189,7 @@ export default function CalendarPage() {
 
         {/* Full-bleed grid. Positioned, because the day's popup is placed
             inside it, against the date it belongs to. */}
-        <div data-reveal ref={grid} className="bleed bleed-pad relative">
+        <div data-reveal data-cal-grid ref={grid} className="bleed bleed-pad relative">
           <div className="grid grid-cols-7">
             {WEEKDAYS.map((w, i) => (
               <div

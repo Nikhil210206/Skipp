@@ -377,7 +377,13 @@ export default function BottomNav() {
       // black app has no wallpaper worth revealing. Brutal, Clay and Terminal
       // each paint their own opaque `[data-nav]` background anyway, so this
       // only ever affected the default themes.
-      className="sticky bottom-0 z-30 bg-ink-0 lg:hidden"
+      //
+      // FIXED, not sticky. A sticky bar is part of the page's flow, so iOS's
+      // rubber band at the END of a page carried it up with the content and
+      // left a band of empty canvas underneath (reported on a phone: the bar
+      // a third of the way up the screen). A fixed bar is outside the flow and
+      // the bounce cannot move it. `main` pads its foot by --nav-h instead.
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-ink-0 lg:hidden"
     >
       <div className="rule" />
       <ul

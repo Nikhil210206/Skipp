@@ -347,7 +347,77 @@ is deployment and true push notifications.
 Entries below are newest first. **When something breaks, read the relevant entry first**: most
 oddities here (login shell, empty calendar, 429s, duplicated course codes) are already diagnosed.
 
-### DONE: The way in is Style 2, Bold, with a character (2026-12-03, latest)
+### DONE: Glass, made of glass, and the bar stays put (2026-12-03, latest)
+
+Reported from a phone with screenshots: the tab bar rode up at the end of a
+page, the glass covered the figure on Home and Attendance, Attendance's glow
+stopped short of the top, Home should be a pebble, Glass looked plain, and
+every control should be glass, Schedule and Calendar included.
+
+- **Nothing rides up at the end of a page, in EVERY theme** (asked for
+  explicitly). Three parts:
+  - the bar is `fixed`, not `sticky` (a sticky bar is in the page's flow, so
+    iOS's rubber band dragged it up with the content); `main` pads its foot
+    by `--nav-h` instead;
+  - `overscroll-behavior-y` is `none` on html and body, not `contain`: the
+    platform's bottom bounce carried every pinned action up with it. Pull to
+    refresh is our own and never needed the top one;
+  - `StickyAction` carries a negative foot margin equal to main's padding.
+    A sticky element rests at its own place in the flow once that place
+    scrolls into view, and that place was above main's padding, so "Plan a
+    leave" and friends rose about 105px at the end of every page. Measured
+    after in ten themes on Attendance, Marks and Profile: the action's bottom
+    is the same mid page and at the very end.
+- **A screen with a pinned action draws Glass's end cap itself, above the
+  action** (`useClaimEndCap`), and the shell draws it only on screens without
+  one. With the word after the action, the action rose as the word came in.
+  Dev only: a hot reload of `EndCap.tsx` resets the claim count and shows two
+  caps until the page reloads.
+- **Every page, in every look, ends on `EndCap`** (`components/EndCap.tsx`;
+  first built for Glass only, then asked for everywhere, styled per look): a
+  line per screen, a "Top" pill, and "skipp" set giant, drawn by each look in
+  `globals.css` under `[data-end-word]`. Ink and the skins: tone on tone with
+  the second p faintly in the accent. Glass: thin, tucked under the frosted
+  bar. Brutal: accent outlined in black on a hard offset. Clay: Fredoka with
+  the masthead's stacked shadows. Terminal: phosphor mono, a blinking block
+  cursor, and a `> ` before the line. Stone: one of its four colours a letter,
+  the last p plaster. Register: the letters in a row of cyan cells. Ticket: a
+  perforation above, Unbounded, the last p loud orange. Zine: condensed
+  capitals stamped at angles (the individual `rotate` property, since GSAP
+  owns `transform` on all three letter spans). Outside Glass the bar is
+  solid, so the word stands ON it, cut at its baseline (`data-end-tuck`). The letters drop in with a spring each time
+  the end comes into view, stretch like rubber when you pull past the end on a
+  phone (and squash on a wheel past the end on a laptop), and hop when tapped.
+  Three nested spans, one owner each (drop `y`, stretch `scale`, hop `y`).
+- **The lens is picked up, not chased.** It used to follow the cursor and any
+  finger, so a tap dragged it onto the figure. Now it rests off the text and
+  carries an invisible handle (`data-lens-handle`, `touch-action: none`): drag
+  it and it stays where dropped for the visit (`id` keys it).
+- **Home is a pebble** (SVG `clipPath` in object units), date and day order at
+  the top, the figure at the foot, the glass in the upper right lobe, a frosted
+  disc on its edge opening Attendance, then glass pills with the day's facts
+  and a warning strip only when a subject is short. **Home's page has no glow,
+  on request** (black by night, fog by day); the pebble carries the light.
+- **Glass is a material now.** Every control in the look (secondary, outline
+  and danger buttons, icon buttons, segmented, chips, day orders, tick boxes,
+  cards, the calendar month, the bar, the masthead strip) is frosted with a lit
+  rim; filled pills get a gloss. The page has fixed soft light behind it
+  (stronger at the top on Attendance) so the frost has something to bend, and
+  `main` is clear in Glass. The floating action floats above the bar with no
+  backing, its frost thicker so text never reads through.
+
+Verified in the DevTools browser against `?fixture=1`, no backend: Home day and
+night at 390 and 1440, Attendance (lens clear of the figure, glow to the top),
+Schedule, Calendar, Marks, the end of a page, a synthetic rubber band pull
+(letters stretch to 1.29 and settle to 1), a synthetic lens drag (moves and
+stays), no horizontal overflow, `tsc` and eslint clean. **Not verified:** a real
+phone (the bounce, the fixed bar under iOS's rubber band, backdrop blur cost),
+Profile and the sheets in the new material. **Watch:** the first DevTools
+screenshot after a tab change twice showed the bar as a flat grey slab; the
+second showed it right. Probably the known stale first frame, but look on a
+phone.
+
+### DONE: The way in is Style 2, Bold, with a character (2026-12-03)
 
 Asked for as the onboarding redone in Style 2 "but not exactly like" the
 Glass look. Chosen with the user, one question each: **Bold** (Glass already

@@ -182,7 +182,7 @@ export function WeekCard() {
   const { days, done, total } = useWeek();
   const most = Math.max(1, ...days.map((d) => d.hours));
   return (
-    <section data-look-in className="rounded-[28px] bg-ink-1 px-5 pb-4 pt-5">
+    <section data-look-in data-glass-card className="rounded-[28px] bg-ink-1 px-5 pb-4 pt-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[1.0625rem] font-medium text-text-1">This week</h2>
         <p className="tnum text-[0.9375rem] text-text-2">

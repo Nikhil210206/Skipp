@@ -151,6 +151,15 @@ export function IconArrowRight(p: IconProps) {
   );
 }
 
+export function IconArrowUp(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 19V5" />
+      <path d="M6 11l6-6 6 6" />
+    </Svg>
+  );
+}
+
 export function IconPhone(p: IconProps) {
   return (
     <Svg {...p}>

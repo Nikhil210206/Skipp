@@ -25,6 +25,7 @@ import { ensureFeedbackSchedule, useFeedbackDue } from "@/lib/feedback";
 import { FeedbackPrompt } from "./FeedbackSheet";
 import { actionSlotRef } from "./ShellAction";
 import MastheadTitle from "./MastheadTitle";
+import EndCap, { useEndCapClaimed } from "./EndCap";
 import { prettyDate, todayISO } from "@/lib/schedule";
 
 /**
@@ -56,6 +57,7 @@ const SECTIONS: Record<string, string> = {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const endClaimed = useEndCapClaimed();
   const { isAuthed, restoring, displayName, student, refresh, fetchedAt, isAutoSyncing } =
     useSession();
 
@@ -246,9 +248,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             // holds nothing `position: fixed`: every overlay in the app is
             // already portalled to the body, for the neighbouring reason that
             // PullToRefresh's transform would otherwise contain it.
-            className="relative z-[2] flex flex-1 flex-col bg-ink-0 px-[var(--gutter)] pb-10 will-change-[transform,opacity] lg:px-10 xl:px-16"
+            className="relative z-[2] flex flex-1 flex-col bg-ink-0 px-[var(--gutter)] pb-[calc(var(--nav-h,58px)+2.5rem)] will-change-[transform,opacity] lg:px-10 lg:pb-10 xl:px-16"
           >
             {children}
+            {/* Every page ends on the wordmark, drawn in the look's own
+                style, and bounces it. A screen with a pinned action draws
+                its own, above the action. */}
+            {!endClaimed && <EndCap key={pathname} pathname={pathname} />}
           </main>
         </PullToRefresh>
         <BottomNav />

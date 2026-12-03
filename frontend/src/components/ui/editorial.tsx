@@ -1,5 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import EndCap, { useClaimEndCap } from "@/components/EndCap";
+
 // ============================================================
 // EDITORIAL PRIMITIVES
 // The page-like half of the system: full-bleed rules, hung
@@ -155,11 +158,26 @@ export function Marginalia({ children }: { children: React.ReactNode }) {
 
 /** Sticky bottom action that sits above the tab bar without covering content. */
 export function StickyAction({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  useClaimEndCap();
   return (
-    // Anchored to the very bottom, with the tab bar's height as padding, so the
-    // backing runs behind the bar rather than stopping short of it and leaving
-    // a strip for content to scroll through.
-    <div className="sticky bottom-0 z-20 mt-8">
+    <>
+    {/* The end of the page goes ABOVE the action; see EndCap. */}
+    <EndCap key={pathname} pathname={pathname} inline />
+    {/* Anchored to the very bottom, with the tab bar's height as padding, so
+        the backing runs behind the bar rather than stopping short of it and
+        leaving a strip for content to scroll through.
+
+        THE NEGATIVE FOOT MARGIN is what keeps it pinned at the end of a page.
+        A sticky element sits at its own place in the flow once that place
+        scrolls into view, and that place used to be above main's foot
+        padding, so on reaching the end the action rose about 105px with a
+        band of page under it, in every theme. Cancelling the padding puts its
+        place at the very end of the page, which is exactly where it sticks. */}
+    <div
+      data-sticky-action
+      className="sticky bottom-0 z-20 mt-8 -mb-[calc(var(--nav-h,58px)+2.5rem)] lg:-mb-10"
+    >
       {/* A short fade so rows do not collide with the action's edge. */}
       <div
         aria-hidden
@@ -174,5 +192,6 @@ export function StickyAction({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
+    </>
   );
 }
