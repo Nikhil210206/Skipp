@@ -38,7 +38,7 @@ export function PhoneFrame({
         style={{
           background:
             "linear-gradient(150deg,#48484c 0%,#1a1a1c 18%,#0c0c0d 55%,#2c2c2f 100%)",
-          boxShadow: "0 0 0 1px rgba(255,255,255,0.06), 0 40px 70px -28px rgba(0,0,0,0.7)",
+          boxShadow: "0 0 0 1px rgba(255,255,255,0.06)",
         }}
       >
         <div

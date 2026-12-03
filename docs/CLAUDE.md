@@ -347,7 +347,188 @@ is deployment and true push notifications.
 Entries below are newest first. **When something breaks, read the relevant entry first**: most
 oddities here (login shell, empty calendar, 429s, duplicated course codes) are already diagnosed.
 
-### DONE: Glass, a full look with real glass in it (2026-12-03, latest)
+### DONE: The way in is Style 2, Bold, with a character (2026-12-03, latest)
+
+Asked for as the onboarding redone in Style 2 "but not exactly like" the
+Glass look. Chosen with the user, one question each: **Bold** (Glass already
+speaks Calm and Night, so Bold is what keeps the two apart), **paged** with a
+button rather than a scroll story, and **a character of Skipp's own** as the
+hero rather than glass. The hero, install offer, four tour chapters and the
+send-off are rebuilt; **sign in is untouched** and still wears the theme.
+
+- **`front/kit.tsx` is the Bold kit**: the Style 2 Bold colour roles (tomato
+  `#E2462F` ground, cream `#FBD9CB` surface and accent, maroon `#7A1A14` pills
+  and giant type, `#2A0805` ink), `DISPLAY` (Sofia Sans Extra Condensed 900,
+  bundled as `fonts/sofia-sans-extra-condensed-latin.woff2`, `--font-bold-src`,
+  `preload: false`), `SANS` (Host Grotesk, Glass's face), the three Style 2
+  curves as GSAP eases (`SETTLE`, `SPRING`, `PORTAL`), `fadeLift`, pills,
+  `Sticker`, `useFitWord` and the character. The dither `DotField`, `Receipt`,
+  the hand font headlines, the mono eyebrows and the arch are gone, and so is
+  `Rise.tsx`. The phone frame lost its drop shadow, which Style 2 forbids.
+- **Skipp, the character** (`Skipp` and `SkippHands`): a student in a
+  mortarboard, only circles, pills and rounded rectangles, in char ink, char
+  skin and the cream (the tassel). It blinks on a repeating timeline (so
+  `ctx.revert()` kills it), the tassel swings from the board's corner, and the
+  eyes and mouth follow the pointer or finger. **The face and the hands are two
+  SVGs on one 200 unit drawing**, because the face sits BEHIND the giant word
+  and the hands IN FRONT of it; one SVG cannot be on both sides of the letters.
+- **The hero**: headline, one line, one cream action, "Free, and not
+  affiliated with SRM." Across the bottom SKIPP tone on tone, fitted to the
+  width by measurement and bleeding off the edge, with Skipp peeking over it
+  and two stickers (one carries the page's single use of the dot texture).
+  Skipp's box is `min(1.45em, 36vh)` of the word, its foot a tenth of its height
+  below the cap line (measured 0.04em under the top of the line box at
+  line-height 0.8), which puts the hands across the tops of the letters. On a
+  laptop the word sits right so the stickers clear the copy.
+- **The tour**: the progress is Style 2's nav pill (a cream indicator that
+  springs to the chapter). Chapter 1 keeps the portal-stripped story with the
+  answers as rows on hairlines; "Must attend" sits on the surface in the danger
+  colour with the word, never on the red. Chapter 2's route is rows with maroon
+  icon discs. The ID card and the look chips are restyled; the last button is
+  "Let's go, sign in".
+- **The send-off** is Style 2's portal played on a click: the near black
+  `portal` field grows from the button on the portal curve, Skipp pops up
+  winking over "LET'S GO.", then the field lifts away. Sampled: covered at
+  0.9s, lift from 1.8s, gone by 2.8s.
+
+**Motion, asked for the same day as "Lenis and GSAP, fluid smooth
+transitions":**
+
+- **Lenis** (`lenis`, a new dependency) runs through `useLenis` in the kit on
+  the way in's own scrollers (each chapter, the install offer), never on the
+  page, which is locked. It is driven by `gsap.ticker`, so scroll and tweens
+  share one clock. `syncTouch` is off on purpose: a phone's own momentum is the
+  smoothest thing a finger can drive, so Lenis smooths the wheel and trackpad.
+  Reduced motion gets no Lenis. **Not added to the app itself**: the signed in
+  shell has pull to refresh, a sticky masthead and ScrollTrigger reveals, and
+  a smooth scroll layer under those is a separate change.
+- **Chapters move as one strip**: the page you leave and the one you arrive at
+  sit a screen's width (plus 24px) apart and travel together on the settle
+  curve. **You can drag them**: the chapter follows the finger or mouse one to
+  one, rubber bands at either end, and on release carries on into the next
+  page past a fifth of the width or on a flick (0.45px/ms), otherwise springs
+  back. The move starts from where the finger let go (the node is kept by its
+  key, so its inline `x` survives the re-render), and its time scales to the
+  distance left. The area is `touch-action: pan-y` with an axis lock, so a
+  vertical drag is still the chapter's scroll, and a drag never also clicks a
+  look chip.
+- **Headlines rise line by line out of masks** (`Lines` and `riseLines`), then
+  the rest fades and lifts. The hero leaves in one sequence (lines back into
+  their masks, stickers peel, Skipp ducks, the word sinks) on the same red the
+  tour arrives on. The tour's header and action arrive once, and the phone on
+  the last page springs when a look is tried on.
+
+Measured: hero to tour at 1x, median 16.7ms and worst 18.7ms with no frame
+over 32. A tapped chapter move at 4x CPU throttle, median 16.6ms with ONE
+frame of 48 to 85ms per move, which is the new chapter mounting in dev mode,
+not the slide. Drag: a slow 50px drag springs back (-50 to 0 with a 2px
+overshoot), a slow 160px drag commits and the arriving page stays exactly
+414px behind the leaving one, a vertical drag moves nothing. Lenis: one 60px
+wheel notch glides over about half a second. Reduced motion: nothing hidden
+and no Lenis.
+
+Verified in the DevTools browser, signed out, no backend: the hero at 390x844,
+375x667, 320x568 and 1440x900; the install offer at 375x667; all four chapters
+at 390x844 and 375x667 with nothing to scroll and no target under 44px; the
+look chips uncut at 320; the send-off timeline sampled frame by frame; reduced
+motion with nothing left hidden; the eyes following and the blink running; no
+console errors; `tsc` and eslint on the changed files clean. **At 320x568
+chapters 1 to 3 still scroll a little** (50, 39 and 24px; they scroll, nothing
+is cut off). **Not verified:** a
+real phone, and the send-off seen by eye (only sampled).
+
+**Layers, and the empty patches filled (asked for the same day).** Every
+screen was photographed at phone and laptop size first, and pieces went only
+where a patch was actually empty.
+
+- **Three depths, everywhere.** FAR is confetti (`Confetti`, dots, pills and
+  rings; a bit marked `wide` shows on a laptop only). MID is the words and the
+  object. NEAR is stickers, bubbles and cards. They arrive at different speeds,
+  float on their own clocks (`floatBits`), and drift apart: under the pointer
+  on the hero, and in every chapter move and drag in the tour.
+- **Depth in a move is `data-depth` plus `applyDepth(root, x)`**, called every
+  frame of the move, the drag and the spring back: an element at depth `f` gets
+  an extra `(f - 1) * x`. The headline is 0.94 (lags), the object 1.1 (leads),
+  pieces 1.25 to 1.35, the laptop giant word 0.55. The tour's far confetti sits
+  behind every chapter, wider than the screen on the right, and drifts 40px a
+  chapter the other way (`FAR_STEP`), and 12% of a drag.
+- **Only things that lead may live in the scroller.** The scroller clips
+  sideways, and a layer that lags would be cut off at the chapter's edge, on
+  screen, mid move. So the giant word sits BESIDE the scroller (`Body`'s
+  `giant`), and the entrance looks up `data-pop` and `data-giant` from the
+  chapter's root rather than the scroller.
+- **One job per element**: `Piece` is three spans, depth (x) on the outer, the
+  pop (scale) on the middle, the float (y) on the inner. Floats are created
+  inside the entrance's context with a delay, never from a later callback, so
+  unmounting a chapter reverts them.
+- **The hero.** The bubble ("psst, 3 bunks left") fills the gap above Skipp's
+  cap on a phone. On a laptop, three cards fill the empty top right
+  (the figure, a Must attend in danger on the surface, the next class) and a
+  "Today, day order 3" card fills the bottom left, only when the window is
+  800px tall or more so it cannot reach the copy. The second sticker was moved
+  off Skipp's eye.
+- **The tour.** Chapter 1: a "portal, who?" badge beside the headline (under it
+  on a short phone, hidden on the smallest). Chapter 3: Skipp beside "THIS?" on a
+  phone; on a laptop it stands on the headline and says "not me. him, over
+  there" towards the card; a "built in class" sticker by the lanyard. Chapter
+  4: three dabs of paint beside "YOURS." and a "go on, pick one" sticker. Giant
+  words PORTAL, LOCKED and THE DEV on a laptop, only where the words end high
+  enough that the giant word never sits behind text.
+- **Trap: a `Bubble` must size in `em` all the way down.** Its text was a fixed
+  15px, so sizing it from the word did nothing; and the hero's bubble was
+  measured inside the stickers' small font, which shrank Skipp's box and landed
+  it on the mouth. It now sits in a box measured in the word's own `em`.
+
+Measured at 4x CPU throttle on a 390 phone: the hero's exit, a tapped move and
+a drag each run at a median 16.7ms with one long frame (50, 67 and 33ms), the
+arriving screen mounting, as before. Mid move the headline lagged the object
+by up to 234px and both landed on 0; a 60px drag that springs back leaves
+both on 0. 375x667 still has nothing to scroll; 320x568 scrolls the same 50,
+39 and 24px as before; no horizontal overflow; reduced motion leaves nothing
+hidden on the hero or any chapter; `tsc` and eslint clean. **Not verified:** a
+real phone.
+
+**Then reported from a laptop: text covered and cut.** PORTAL ran behind the
+first chapter's paragraph, THE DEV behind the link pills, and "go on, pick
+one" was sliced across the top. Plus: make the eyes' tracking noticeable.
+
+- **The giant word is MEASURED now (`useGiantFit` in `Tour.tsx`).** How low a
+  chapter's words reach depends on the window, so a fixed size was always
+  going to land on text somewhere. It takes the largest size (256px down to
+  110px, in 4px steps) whose letters start at least 28px below every column
+  a word OF THAT SIZE reaches, judged at its own width (a smaller word may
+  clear the right column), and leaves the word out below 110px. Each column
+  is marked `data-col`.
+- **Measure from layout offsets, never from the screen.** The first version
+  used `getBoundingClientRect`, which ran while the chapter was still sliding
+  in. The object and the giant word sit at different depths then, so their
+  boxes did not yet overlap, and THE DEV was sized to 256px straight onto the
+  LinkedIn pill. `rel()` walks `offsetLeft` and `offsetTop` up to the chapter
+  root, which no transform can move.
+- **A piece above the object must sit inside the object's own padding** (24px,
+  40px on a laptop). The scroller clips, and on a short window the object
+  starts at its top. The sticker is at -20px and -32px now.
+- **The gaze is three layers:** the eyes travel 17 by 10 units of the 200 unit
+  drawing (was 7 by 5, the whole face together), the mouth and cheeks 8 by 6
+  (`data-mouth`), and the whole head tilts up to 8 degrees about its chin. It
+  reaches full strength 180px from the face rather than 260px. The hero's face
+  box clips along the bottom only (`clip-path`), or the tilt would shave the
+  ends of the mortarboard.
+- On a laptop, Skipp above "WHO MADE" is sized by the window's height too
+  (`clamp(110px, 21vh, 170px)`). On the hero, the "Next class" card moved under
+  "Must attend" and the 85.3% card went up, because at 820px tall the pill
+  landed on the speech bubble and the cap. Two confetti bits moved off the copy.
+
+Checked by script on every chapter at 1024x768, 1280x680, 1440x760 and
+1920x1080 (giant word against every text line, pieces cut by the scroller,
+pieces on text) and on the hero at 820 and 680 tall (cards, bubble and
+stickers against each other, Skipp's head and the copy): nothing touches.
+Giant words came out between 160 and 256px; chapter 1's sat out at 1440x760
+and 1280x680, where its paragraph ends too low. At 1280x680 the fourth chapter already scrolls 76px on a
+laptop; that is the phone and chips, not these pieces. The gaze was seen with
+the pointer at either corner.
+
+### DONE: Glass, a full look with real glass in it (2026-12-03)
 
 Asked for from two reference screens (a fog ground with a warm orb, and a
 black one with a dot-matrix figure and a glass sphere). It is Nikhil's Style 2
@@ -789,6 +970,11 @@ a real phone, an installed PWA, and the native launch screens, which need a
 rebuild.
 
 ### DONE: The front door, in one language, and Arcade is gone (2026-10-26)
+
+**Its look is superseded by the Style 2 Bold rebuild (2026-12-03, above):**
+the black and orange kit, the dot field, the arch and the hand headlines
+described here are gone. The flow (hero, install, tour, send-off) and the
+traps below still hold.
 
 A signed out visit is now: the **hero** (`components/front/Hero.tsx`), the
 install offer on a phone, a four chapter **tour** (`components/front/Tour.tsx`),

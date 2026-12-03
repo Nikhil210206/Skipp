@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import Logo from "./Logo";
 import { IconAddSquare, IconCheck, IconMenuDots, IconShare } from "./Icons";
 import { useLockScroll } from "./ui/Overlay";
 import { useGsap } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
-import Rise from "./front/Rise";
-import { BackButton, C, DISPLAY, DotField, GhostPill, PrimaryPill, Receipt } from "./front/kit";
+import { BackButton, C, DISPLAY, Lines, PrimaryPill, SANS, SPRING, SolidPill, fadeLift, riseLines, useLenis } from "./front/kit";
 import { usePaintChrome } from "./front/chrome";
 
 /**
@@ -19,7 +18,8 @@ import { usePaintChrome } from "./front/chrome";
  * it has no browser chrome eating a fifth of the display, and **on iOS it is
  * the only context that can show a notification at all**.
  *
- * It is set in the front door's one language (`front/kit.tsx`), and it is the
+ * It is set in the front door's one language (`front/kit.tsx`, Style 2's Bold
+ * mood since 2026-12-03), and it is the
  * one screen of the way in that is not part of the numbered tour: it is a
  * question about where Skipp lives, not a chapter about what it does. The
  * object is a home screen with an empty slot, and the Skipp icon drops into
@@ -141,6 +141,8 @@ export default function InstallGate({
 
   usePaintChrome(C.ground);
   useLockScroll(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  useLenis(scroller);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -169,12 +171,12 @@ export default function InstallGate({
         { Icon: IconCheck, text: "Open Skipp from the new icon" },
       ];
 
-  const scope = useGsap(({ reduced }) => {
+  const scope = useGsap(({ self, reduced }) => {
     if (reduced) return;
     const tl = gsap.timeline({ delay: 0.15 });
-    tl.fromTo("[data-char]", { yPercent: 120 }, { yPercent: 0, duration: 0.95, ease: "expo.out", stagger: 0.016 }, 0)
-      .fromTo("[data-f]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.07 }, 0.25)
-      .fromTo("[data-app]", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2)", stagger: 0.04 }, 0.35)
+    riseLines(tl, self.querySelectorAll("[data-line]"), 0);
+    fadeLift(tl, self.querySelectorAll("[data-f]"), 0.25)
+      .fromTo("[data-app]", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: SPRING, stagger: 0.04 }, 0.35)
       // The one that matters lands last, from above, with a bounce.
       .fromTo("[data-skipp]", { y: -90, scale: 1.25, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.8, ease: "bounce.out" }, 0.9);
   }, []);
@@ -182,28 +184,22 @@ export default function InstallGate({
   return (
     <div
       ref={scope}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden font-sans"
-      style={{ background: C.ground, color: C.text }}
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden"
+      style={{ background: C.ground, color: C.ink, fontFamily: SANS }}
     >
-      <DotField className="absolute right-0 top-0 h-[42%] w-[85%]" origin={[1, 0]} reach={0.8} />
-
       <div className="relative z-10 mx-auto flex w-full max-w-[560px] shrink-0 items-center gap-4 px-6 pt-[max(14px,env(safe-area-inset-top))]">
         {onBack && <BackButton onClick={onBack} label="Back to the start" />}
       </div>
 
-      <div className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-[560px] flex-col px-6 pt-5 short:pt-3">
-          <Rise
-            text="put skipp on"
-            className="text-[42px] font-extrabold leading-[0.92] tracking-[-0.045em] short:text-[36px]"
+      <div ref={scroller} className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-[560px] flex-col px-6 pt-4 short:pt-2">
+          <h1
+            className="font-black uppercase leading-[0.84] [font-size:clamp(3rem,15vw,4.4rem)] short:[font-size:clamp(2.6rem,12.5vw,3.4rem)]"
             style={{ fontFamily: DISPLAY }}
-          />
-          <Rise
-            text="your home screen."
-            className="font-hand text-[46px] font-bold leading-none short:text-[40px]"
-            style={{ color: C.accent }}
-          />
-          <p data-f className="mt-4 text-[16px] leading-[1.5] short:hidden" style={{ color: C.dim }}>
+          >
+            <Lines lines={["Put Skipp on", "your home screen."]} />
+          </h1>
+          <p data-f className="mt-4 max-w-[34ch] text-[17px] leading-[1.45] short:hidden">
             Full screen, no browser bar, opens instantly. On iPhone it is also
             the only way Skipp can nudge you before a class.
           </p>
@@ -212,50 +208,43 @@ export default function InstallGate({
             <div
               data-f
               aria-hidden
-              className="grid grid-cols-4 gap-x-4 gap-y-3 rounded-[24px] border-2 p-5 short:gap-y-2 short:p-4"
-              style={{ borderColor: C.line, background: C.card }}
+              className="grid grid-cols-4 gap-x-4 gap-y-3 rounded-[28px] p-5 short:gap-y-2 short:p-4"
+              style={{ background: C.surface }}
             >
               {Array.from({ length: 7 }, (_, i) => (
                 <span key={i} className="flex flex-col items-center gap-1.5">
-                  <span data-app className="aspect-square w-full rounded-[16px]" style={{ background: C.raised }} />
-                  <span className="h-1.5 w-3/5 rounded-full" style={{ background: C.raised }} />
+                  <span data-app className="aspect-square w-full rounded-[16px]" style={{ background: "rgba(122,26,20,0.14)" }} />
+                  <span className="h-1.5 w-3/5 rounded-full" style={{ background: "rgba(122,26,20,0.14)" }} />
                 </span>
               ))}
               <span className="flex flex-col items-center gap-1.5">
                 <span
                   data-skipp
                   className="grid aspect-square w-full place-items-center rounded-[16px]"
-                  style={{ background: C.accent, color: C.onAccent, boxShadow: `0 10px 22px -8px ${C.accent}` }}
+                  style={{ background: C.ground, color: C.surface }}
                 >
                   <Logo size={30} mono />
                 </span>
-                <span className="text-[11px] font-semibold leading-none">skipp</span>
+                <span className="text-[11px] font-semibold leading-none" style={{ color: C.ink }}>skipp</span>
               </span>
             </div>
 
-            <div data-f className="mt-4">
-              <Receipt label="HOW" aside={ios ? "SAFARI" : "YOUR BROWSER"}>
-                <ol>
-                  {steps.map(({ Icon, text }, i) => (
-                    <li
-                      key={text}
-                      className="flex items-center gap-3.5 border-t-2 px-4 py-3 first:border-t-0 short:py-2"
-                      style={{ borderColor: C.line }}
-                    >
-                      <span className="font-mono text-[11px] font-semibold" style={{ color: C.accent }}>
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug">{text}</span>
-                      <span style={{ color: C.dim }}>
-                        <Icon size={18} />
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </Receipt>
-            </div>
+            <ol data-f className="mt-4">
+              {steps.map(({ Icon, text }, i) => (
+                <li
+                  key={text}
+                  className={`flex items-center gap-4 py-3 short:py-2 ${i ? "border-t" : ""}`}
+                  style={{ borderColor: C.line }}
+                >
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full" style={{ background: C.pill, color: C.onPill }}>
+                    <Icon size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[16px] font-medium leading-snug">{text}</span>
+                </li>
+              ))}
+            </ol>
             {note && (
-              <p className="mt-4 text-[14px] leading-[1.5]" style={{ color: C.dim }}>
+              <p className="mt-4 text-[15px] leading-[1.45]">
                 Signing in once more inside the installed app is normal: iOS keeps
                 a home screen app&rsquo;s data separate from Safari&rsquo;s.
               </p>
@@ -271,7 +260,7 @@ export default function InstallGate({
             the quiet way past: the steps are the action. */}
         {native && (
           <PrimaryPill
-            label="install skipp"
+            label="Install Skipp"
             className="w-full"
             onClick={async () => {
               await native.prompt();
@@ -280,7 +269,7 @@ export default function InstallGate({
             }}
           />
         )}
-        <GhostPill label="use in browser instead" onClick={dismiss} className="w-full" />
+        <SolidPill label="Use in browser instead" onClick={dismiss} className="h-[52px] w-full" />
       </div>
     </div>
   );

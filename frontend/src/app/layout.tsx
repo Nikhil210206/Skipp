@@ -149,6 +149,20 @@ const glassDots = localFont({
   preload: false,
 });
 
+/**
+ * The front door's display face, Style 2's Bold mood: condensed, 900,
+ * uppercase. Only the signed out way in uses it, so `preload: false`: a
+ * student who is already signed in never fetches it. The launch overlay
+ * covers the first second and a half, which is when it arrives.
+ */
+const boldFace = localFont({
+  src: "./fonts/sofia-sans-extra-condensed-latin.woff2",
+  variable: "--font-bold-src",
+  weight: "800 900",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: "Skipp, know before you bunk",
   description:
@@ -181,7 +195,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${signature.variable} ${display.variable} ${hand.variable} ${puffy.variable} ${ticketFace.variable} ${zineFace.variable} ${typedFace.variable} ${glassSans.variable} ${glassDots.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${signature.variable} ${display.variable} ${hand.variable} ${puffy.variable} ${ticketFace.variable} ${zineFace.variable} ${typedFace.variable} ${glassSans.variable} ${glassDots.variable} ${boldFace.variable} h-full antialiased`}
     >
       <head>
         {/* Applies the saved theme before paint so there is no flash. */}

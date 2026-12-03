@@ -2,75 +2,95 @@
 
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
-import Logo from "@/components/Logo";
-import { IconArrowRight } from "@/components/Icons";
 import { useLockScroll } from "@/components/ui/Overlay";
 import { prefersReducedMotion } from "@/lib/motion";
 import { onLaunchLifted } from "@/lib/launch";
 import { haptic } from "@/lib/haptics";
-import PhoneShot from "./PhoneShot";
 import { usePaintChrome } from "./chrome";
-import { C } from "./kit";
-import ticketHome from "@/assets/front/ticket-home.webp";
-import brutalAttendance from "@/assets/front/brutal-attendance.webp";
-import inkHome from "@/assets/front/ink-home.webp";
+import {
+  Bubble,
+  C,
+  Confetti,
+  DISPLAY,
+  Lines,
+  PrimaryPill,
+  SANS,
+  SETTLE,
+  SPRING,
+  Skipp,
+  SkippHands,
+  SolidPill,
+  Sticker,
+  fadeLift,
+  floatBits,
+  riseLines,
+  useFitWord,
+  type Bit,
+} from "./kit";
 
 /**
- * THE FRONT DOOR.
+ * THE FRONT DOOR, in Style 2's Bold mood (2026-12-03).
  *
- * The first thing a new visitor sees, after the launch. It replaced the
- * notebook welcome (2026-10-26), and it is the README banner made to move: the
- * word "skipp" set enormous across the room like a magazine masthead, and three
- * phones dealt up in front of it, each wearing a different look.
+ * A red field. The headline at the top in the condensed face, one line of
+ * plain words, one cream action. Across the bottom, SKIPP set enormous and
+ * tone on tone, bleeding off the bottom edge, and Skipp, the front door's own
+ * character, peeking over it with both hands on the letters, saying something.
  *
- * **The phones overlap the bottom of the word on purpose.** A cover reads its
- * masthead from the top halves of the letters, so the fan can stand in front of
- * the lower half without the name going anywhere, and the overlap is what puts
- * the phones IN the room rather than pasted under a title.
+ * THREE LAYERS, and they never move together:
+ *  - FAR: confetti (dots, pills, rings) scattered over the whole field;
+ *  - MID: the copy, the word and Skipp;
+ *  - NEAR: the stickers, Skipp's speech bubble and, on a laptop, three cards
+ *    showing what the app actually tells you, in the empty top right.
+ * They arrive at different speeds, float on their own clocks, drift apart
+ * under the pointer on a laptop, and leave at different speeds. That
+ * difference in speed is what reads as depth.
  *
- * It is set in the front door's one language (`kit.tsx`), fixed colours rather
- * than the theme tokens: this screen appears before anybody has chosen
- * anything, and it is the front of the product.
+ * Skipp's face sits BEHIND the word and its hands IN FRONT of it. The word is
+ * fitted to the width by measurement, and Skipp, the bubble and the stickers
+ * are sized in `em` of that word, so nothing drifts apart on any screen.
  *
- * Motion, in order: the letters rise from under their own line, the phones are
- * dealt up from below the edge (the sides first, the front last, each with a
- * small overshoot), then the tagline is written on and the rest lifts in. After
- * that the phones float, and on a desktop the word and the fan drift apart a
- * little under the pointer, which is the depth. Reduced motion keeps all of the
- * composition and none of the movement.
- *
- * Every animated thing is its own element: the slot positions, the deal layer
- * is dealt, the bob layer floats, the rotation is static style. Two systems
- * writing one transform is the standing trap in this codebase.
+ * Every animated thing owns one job per element: entrance on the outer,
+ * floating on the inner (`data-bob`). Reduced motion keeps the composition
+ * still and complete.
  */
 
+/**
+ * Skipp's box, in the word's own `em`, capped by the window's height so a
+ * laptop's huge word does not get a head the size of the screen. The letters'
+ * cap line sits 0.04em under the top of the word's line box (measured: Sofia
+ * at line-height 0.8), and the box's foot goes a tenth of its own height below
+ * that, which puts the hands (the bottom 15% of the drawing) across the tops
+ * of the letters.
+ */
+const FACE_BOX: React.CSSProperties = {
+  ["--s" as string]: "min(1.45em, 36vh)",
+  width: "var(--s)",
+  height: "var(--s)",
+  bottom: "calc(100% - 0.04em - 0.1 * var(--s))",
+};
 
-/** Sides first in the markup, so the front phone paints over them. */
-const PHONES = [
-  {
-    key: "brutal",
-    src: brutalAttendance,
-    alt: "Skipp's attendance screen in the Brutal look",
-    screen: "#fdf6e3",
-    side: -1,
-  },
-  {
-    key: "ink",
-    src: inkHome,
-    alt: "Skipp's home screen in the Ink look",
-    screen: "#000000",
-    side: 1,
-  },
-  {
-    key: "ticket",
-    src: ticketHome,
-    alt: "Skipp's home screen in the Ticket look",
-    screen: "#f6f3ec",
-    side: 0,
-  },
-] as const;
+/** The far layer. Kept to the margins and the gap above Skipp on a phone. */
+const BITS: Bit[] = [
+  { x: 84, y: 23, shape: "dot", size: 12, tone: "cream" },
+  { x: 1.5, y: 56, shape: "pill", size: 9, tone: "maroon", rot: -24 },
+  { x: 88, y: 49, shape: "ring", size: 22, tone: "maroon" },
+  { x: 62, y: 46, shape: "dot", size: 8, tone: "dark" },
+  { x: 40, y: 64, shape: "ring", size: 16, tone: "cream" },
+  { x: 92, y: 64, shape: "pill", size: 8, tone: "cream", rot: 35 },
+  { x: 48, y: 16, shape: "pill", size: 10, tone: "maroon", rot: 12, wide: true },
+  { x: 58, y: 8, shape: "ring", size: 26, tone: "cream", wide: true },
+  { x: 94, y: 30, shape: "dot", size: 14, tone: "dark", wide: true },
+  { x: 44, y: 46, shape: "dot", size: 10, tone: "cream", wide: true },
+  { x: 72, y: 36, shape: "pill", size: 9, tone: "dark", rot: -30, wide: true },
+  { x: 3, y: 80, shape: "dot", size: 11, tone: "maroon", wide: true },
+];
 
-const WORD = ["s", "k", "i", "p", "p"];
+/** The laptop's "today" card. Matches the "next class" pill beside it. */
+const TODAY = [
+  { at: "08:00", name: "Computer Networks" },
+  { at: "10:40", name: "Discrete Maths", must: true },
+  { at: "12:30", name: "Compiler Design" },
+];
 
 export default function Hero({
   onStart,
@@ -82,6 +102,7 @@ export default function Hero({
   const root = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<gsap.Context | null>(null);
   const leaving = useRef(false);
+  const { box, word } = useFitWord(0.4);
 
   usePaintChrome(C.ground);
   useLockScroll(true);
@@ -89,103 +110,68 @@ export default function Hero({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || prefersReducedMotion()) return;
-    const stage = el.querySelector<HTMLElement>("[data-stage]");
-    if (!stage) return;
-
     let stopLaunch = () => {};
     const ctx = gsap.context(() => {
-      const w = stage.clientWidth;
-      const h = stage.clientHeight;
-
       const tl = gsap.timeline({ paused: true });
+      // FAR pops in first and loose, MID arrives on the settle curve, NEAR is
+      // slapped down last on the spring: three speeds, three distances.
       tl.fromTo(
-          "[data-letter]",
-          { yPercent: 135 },
-          { yPercent: 0, duration: 1, ease: "expo.out", stagger: 0.06 },
-          0.05,
+        "[data-bit]",
+        { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.7, ease: SPRING, stagger: { each: 0.04, from: "random" } },
+        0,
+      );
+      riseLines(tl, el.querySelectorAll("[data-line]"), 0.05);
+      fadeLift(tl, el.querySelectorAll("[data-f]"), 0.25);
+      tl.fromTo("[data-word]", { yPercent: 45, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.9, ease: SETTLE }, 0.15)
+        .fromTo("[data-peek]", { yPercent: 75 }, { yPercent: 0, duration: 0.8, ease: SPRING }, 0.75)
+        .fromTo("[data-hands]", { yPercent: 30, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.45, ease: SPRING }, 1.05)
+        .fromTo(
+          "[data-sticker]",
+          { scale: 1.6, opacity: 0, rotation: -8 },
+          { scale: 1, opacity: 1, rotation: 0, duration: 0.55, ease: SPRING, stagger: 0.12 },
+          1.2,
         )
         .fromTo(
-          "[data-deal]",
-          {
-            // Dealt from one point below the bottom edge, so each phone has to
-            // travel out to its place in the fan rather than just rising.
-            x: (_: number, t: HTMLElement) => -Number(t.dataset.side) * w * 0.27,
-            y: h * 0.95,
-            rotation: (_: number, t: HTMLElement) => -Number(t.dataset.side) * 14,
-            scale: 0.86,
-            opacity: 0,
-          },
-          {
-            x: 0,
-            y: 0,
-            rotation: 0,
-            scale: 1,
-            opacity: 1,
-            duration: 1.15,
-            ease: "back.out(1.25)",
-            stagger: 0.14,
-          },
-          0.5,
+          "[data-card]",
+          { x: 140, y: 50, rotation: 14, opacity: 0 },
+          { x: 0, y: 0, rotation: 0, opacity: 1, duration: 0.9, ease: SPRING, stagger: 0.12 },
+          0.9,
         )
         .fromTo(
-          "[data-tag]",
-          { clipPath: "inset(-30% 100% -30% -2%)" },
-          { clipPath: "inset(-30% -2% -30% -2%)", duration: 0.9, ease: "power2.inOut" },
-          0.7,
+          "[data-bubble]",
+          { scale: 0, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.5, ease: SPRING, transformOrigin: "85% 100%" },
+          1.55,
         )
-        .fromTo(
-          "[data-swash]",
-          { strokeDashoffset: 1 },
-          { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" },
-          1.4,
-        )
-        .fromTo(
-          "[data-up]",
-          { opacity: 0, y: 18 },
-          { opacity: 1, y: 0, duration: 0.7, ease: "expo.out", stagger: 0.08 },
-          0.95,
-        )
-        .call(
-          () => {
-            // The float starts once the deal has landed, on its own clock per
-            // phone, so the three never bob in unison.
-            gsap.utils.toArray<HTMLElement>("[data-bob]").forEach((b, i) => {
-              gsap.to(b, {
-                y: -8,
-                duration: 2.3 + i * 0.35,
-                ease: "sine.inOut",
-                yoyo: true,
-                repeat: -1,
-              });
-            });
-          },
-          [],
-          2,
-        );
-
+        .call(() => floatBits(el), [], 1.9);
       stopLaunch = onLaunchLifted(() => tl.play());
 
-      // Depth under the pointer, desktop only. The word and the fan move in
-      // opposite directions, by a few pixels, on their own layers.
+      // Depth under the pointer, laptop only: each layer drifts by a different
+      // amount, the far one the other way.
       if (window.matchMedia("(pointer: fine)").matches) {
-        const wx = gsap.quickTo("[data-par-word]", "x", { duration: 0.9, ease: "power3.out" });
-        const wy = gsap.quickTo("[data-par-word]", "y", { duration: 0.9, ease: "power3.out" });
-        const fx = gsap.quickTo("[data-par-fan]", "x", { duration: 0.9, ease: "power3.out" });
-        const fy = gsap.quickTo("[data-par-fan]", "y", { duration: 0.9, ease: "power3.out" });
+        const layer = (sel: string) => ({
+          x: gsap.quickTo(sel, "x", { duration: 1, ease: "power3.out" }),
+          y: gsap.quickTo(sel, "y", { duration: 1, ease: "power3.out" }),
+        });
+        const far = layer("[data-par-far]");
+        const mid = layer("[data-par-mid]");
+        const near = layer("[data-par-near]");
         const move = (e: PointerEvent) => {
           const nx = e.clientX / window.innerWidth - 0.5;
           const ny = e.clientY / window.innerHeight - 0.5;
-          wx(-nx * 16);
-          wy(-ny * 8);
-          fx(nx * 24);
-          fy(ny * 12);
+          far.x(-nx * 18);
+          far.y(-ny * 12);
+          mid.x(nx * 10);
+          mid.y(ny * 4);
+          near.x(nx * 30);
+          near.y(ny * 18);
         };
         el.addEventListener("pointermove", move);
         return () => el.removeEventListener("pointermove", move);
       }
     }, el);
     ctxRef.current = ctx;
-
     return () => {
       stopLaunch();
       ctx.revert();
@@ -202,170 +188,173 @@ export default function Hero({
       then();
       return;
     }
+    // One exit, with the layers leaving at their own speeds: the near things
+    // fly first and furthest, the copy lifts into its masks, Skipp ducks, the
+    // word sinks last, and the confetti drifts up and away. The tour arrives
+    // on the same red, so the screen never empties to another colour.
     ctx.add(() => {
-      gsap.killTweensOf("[data-bob]");
+      gsap.killTweensOf("[data-bit], [data-bob]");
       gsap
         .timeline({ onComplete: then })
-        .to("[data-deal]", { y: -50, opacity: 0, duration: 0.36, ease: "power2.in", stagger: 0.04 }, 0)
-        .to("[data-par-word]", { yPercent: -10, opacity: 0, duration: 0.36, ease: "power2.in" }, 0)
-        .to("[data-copy]", { opacity: 0, y: 10, duration: 0.26, ease: "power2.in" }, 0);
+        .to("[data-card]", { x: 160, y: -60, rotation: 16, opacity: 0, duration: 0.45, ease: "power3.in", stagger: 0.04 }, 0)
+        .to("[data-bubble]", { scale: 0, opacity: 0, duration: 0.25, ease: "power2.in" }, 0)
+        .to("[data-sticker]", { scale: 0.6, y: -30, opacity: 0, duration: 0.3, ease: "power2.in", stagger: 0.05 }, 0)
+        .to("[data-line]", { yPercent: -105, duration: 0.5, ease: "power3.in", stagger: 0.05 }, 0.02)
+        .to("[data-copy] [data-f]", { y: -16, opacity: 0, duration: 0.4, ease: "power3.in", stagger: 0.04 }, 0.04)
+        .to("[data-bit]", { y: -90, opacity: 0, duration: 0.55, ease: "power2.in", stagger: { each: 0.015, from: "random" } }, 0.04)
+        .to("[data-hands]", { yPercent: 25, opacity: 0, duration: 0.25, ease: "power2.in" }, 0.05)
+        .to("[data-peek]", { yPercent: 85, duration: 0.42, ease: "power3.in" }, 0.08)
+        .to("[data-word]", { yPercent: 60, duration: 0.55, ease: "power3.in" }, 0.16);
     });
   };
 
   return (
     <div
       ref={root}
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden font-sans lg:grid lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"
-      style={{ background: C.ground, color: C.text }}
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden"
+      style={{ background: C.ground, color: C.ink, fontFamily: SANS }}
     >
-      <header className="relative z-20 flex shrink-0 items-center justify-between px-6 pt-[max(16px,env(safe-area-inset-top))] lg:absolute lg:inset-x-0 lg:top-0 lg:px-14 lg:pt-9 xl:px-20">
-        <div data-up className="flex items-center gap-3">
-          <Logo size={30} />
-          <span className="font-mono text-[11px] font-semibold tracking-[0.16em]" style={{ color: C.faint }}>
-            FOR SRM STUDENTS
-          </span>
+      {/* FAR */}
+      <div data-par-far aria-hidden className="pointer-events-none absolute inset-0 z-0">
+        <Confetti bits={BITS} />
+      </div>
+
+      <header className="relative z-20 flex shrink-0 items-center justify-between px-6 pt-[max(14px,env(safe-area-inset-top))] lg:px-14 lg:pt-8">
+        <span data-f className="text-[30px] font-black uppercase leading-none" style={{ fontFamily: DISPLAY }}>
+          skipp
+        </span>
+        <div data-f>
+          <SolidPill label="Sign in" onClick={() => leave(onSignIn)} />
         </div>
-        <button
-          data-up
-          type="button"
-          onClick={() => leave(onSignIn)}
-          className="min-h-11 px-1 text-[15px] underline-offset-4 hover:underline lg:hidden"
-          style={{ color: C.dim }}
-        >
-          sign in
-        </button>
       </header>
 
-      <div
-        data-stage
-        className="relative z-10 min-h-0 flex-1 [container-type:size] lg:col-start-2 lg:row-start-1 lg:h-full"
-      >
-        <div data-par-word className="absolute inset-x-0 top-[6cqh] flex justify-center">
-          {/* The clip is what the letters rise out from under, and it needs
-              room below the line or it shaves the tails off both p's. It needs
-              room at the sides too, pulled back out so the word stays centred:
-              the tracking makes each letter's box narrower than its glyph, and
-              the clip was taking the right edge off the orange p's bowl. */}
-          <h1
-            className="relative -mx-[0.08em] -mb-[0.2em] overflow-hidden px-[0.08em] pb-[0.2em] font-extrabold leading-[0.86] tracking-[-0.065em]"
-            style={{ fontSize: "min(37cqw, 33cqh)" }}
-          >
-            <span className="sr-only">Skipp</span>
-            <span aria-hidden className="flex">
-              {WORD.map((ch, i) => (
-                <span
-                  key={i}
-                  data-letter
-                  className="inline-block"
-                  style={
-                    i === WORD.length - 1
-                      ? { color: C.accent, marginLeft: "-0.035em" }
-                      : undefined
-                  }
-                >
-                  {ch}
-                </span>
-              ))}
-            </span>
-          </h1>
+      <div data-copy className="relative z-20 shrink-0 px-6 pt-6 short:pt-3 lg:px-14 lg:pt-10">
+        <h1
+          className="font-black uppercase leading-[0.84] [font-size:clamp(3.4rem,16.5vw,7.5rem)] short:[font-size:clamp(3rem,14vw,4rem)] lg:[font-size:clamp(5rem,8vw,8.5rem)]"
+          style={{ fontFamily: DISPLAY }}
+        >
+          <Lines lines={["Know before", "you bunk."]} />
+        </h1>
+        <p data-f className="mt-4 max-w-[34ch] text-[18px] leading-[1.45] short:mt-3 short:text-[16px] lg:mt-6 lg:text-[21px]">
+          Your SRM attendance, marks and timetable, minus the portal.
+        </p>
+        <div data-f className="mt-5 flex items-center gap-5 short:mt-3 lg:mt-8">
+          <PrimaryPill label="Get started" onClick={() => leave(onStart)} className="w-full lg:w-[300px]" />
         </div>
+        <p data-f className="mt-3 text-[15px] font-medium short:hidden lg:mt-4">
+          Free, and not affiliated with SRM.
+        </p>
+      </div>
 
-        <div data-par-fan className="absolute inset-0">
-          {PHONES.map((p) => {
-            const front = p.side === 0;
-            return (
-              <div
-                key={p.key}
-                className="absolute"
-                style={{
-                  left: front ? "50%" : `calc(50% + ${p.side * 27}cqw)`,
-                  top: front ? "24cqh" : "32cqh",
-                  width: front ? "min(34cqh, 44cqw)" : "min(28.5cqh, 37cqw)",
-                  transform: "translateX(-50%)",
-                }}
-              >
-                <div data-deal data-side={p.side}>
-                  <div data-bob>
-                    <div style={{ transform: `rotate(${p.side * 10}deg)` }}>
-                      <PhoneShot src={p.src} alt={p.alt} screen={p.screen} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+      {/* NEAR, laptop only: what the app actually answers, as cards in the
+          empty top right. Decoration, so hidden from screen readers; the same
+          facts are the tour's first chapter. */}
+      <div data-par-near aria-hidden className="pointer-events-none absolute inset-0 z-30 hidden lg:block">
+        <div data-card className="absolute right-[33%] top-[8%]">
+          <div data-bob className="rounded-[28px] px-6 py-4" style={{ background: C.surface, color: C.ink, rotate: "-6deg" }}>
+            <p className="tnum text-[64px] font-black leading-[0.85]" style={{ fontFamily: DISPLAY }}>
+              85.3<span className="text-[0.5em]">%</span>
+            </p>
+            <p className="mt-1 text-[15px] font-medium">attended, term to date</p>
+          </div>
+        </div>
+        <div data-card className="absolute right-[7%] top-[11%]">
+          <div data-bob className="flex items-center gap-4 rounded-[28px] px-6 py-4" style={{ background: C.surface, rotate: "5deg" }}>
+            <p className="tnum text-[72px] font-black leading-[0.85]" style={{ fontFamily: DISPLAY, color: C.danger }}>
+              8
+            </p>
+            <p className="text-[15px] font-semibold leading-tight" style={{ color: C.danger }}>
+              Must attend
+              <span className="block font-medium" style={{ color: C.ink }}>
+                Discrete Maths
+              </span>
+            </p>
+          </div>
+        </div>
+        <div data-card className="absolute right-[6%] top-[27%]">
+          <div data-bob className="rounded-full px-5 py-3 text-[16px] font-semibold" style={{ background: C.pill, color: C.onPill, rotate: "-3deg" }}>
+            Next class 12:30, TP306
+          </div>
+        </div>
+        {/* The empty bottom left, under the copy: today, as the app lists it.
+            Only on a window tall enough that it cannot reach the copy. */}
+        <div data-card className="absolute bottom-[8%] left-14 hidden [@media(min-height:800px)]:block">
+          <div data-bob className="w-[300px] rounded-[28px] px-6 pb-3 pt-5" style={{ background: C.surface, color: C.ink, rotate: "3deg" }}>
+            <p className="text-[15px] font-semibold">Today, day order 3</p>
+            <ul className="mt-2">
+              {TODAY.map((c) => (
+                <li key={c.at} className="flex items-baseline gap-3 py-2.5 text-[15px]" style={{ borderTop: `1px solid ${C.line}` }}>
+                  <span className="tnum w-11 shrink-0 font-semibold">{c.at}</span>
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {c.must && (
+                    <span className="shrink-0 font-semibold" style={{ color: C.danger }}>
+                      Must go
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 
-      <div
-        data-copy
-        className="relative z-20 shrink-0 px-6 pb-[max(24px,env(safe-area-inset-bottom))] lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:pb-0 lg:pl-14 lg:pr-4 xl:pl-20"
-      >
-        <div className="relative inline-block">
-          <p data-tag className="font-hand text-[44px] font-bold leading-none max-[380px]:text-[40px] short:text-[38px] lg:text-[70px] xl:text-[80px]">
-            know before you bunk.
-          </p>
-          <svg
-            aria-hidden
-            viewBox="0 0 300 18"
-            preserveAspectRatio="none"
-            className="absolute -bottom-3.5 -left-1 h-[18px] w-full overflow-visible"
-          >
-            <path
-              data-swash
-              pathLength={1}
-              d="M4 13 C 90 6, 196 5, 296 8"
-              fill="none"
-              stroke={C.accent}
-              strokeWidth={4.5}
-              strokeLinecap="round"
-              strokeDasharray="1"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-        </div>
-        <p data-up className="mt-8 max-w-[30rem] text-[16px] leading-[1.45] short:mt-6 lg:mt-10 lg:text-[19px]" style={{ color: C.dim }}>
-          Your SRM <b className="font-semibold" style={{ color: C.text }}>attendance</b>,{" "}
-          <b className="font-semibold" style={{ color: C.text }}>marks</b> and{" "}
-          <b className="font-semibold" style={{ color: C.text }}>timetable</b>, minus the portal.
-          <span className="short:hidden">
-            {" "}Know how many you can skip, and what a leave will cost.
-          </span>
-        </p>
-        <div data-up className="mt-6 flex items-center gap-7 short:mt-4 lg:mt-9">
-          <button
-            type="button"
-            onClick={() => leave(onStart)}
-            className="group flex h-[58px] w-full items-center justify-between rounded-full pl-[26px] pr-2 text-[18px] font-semibold tracking-[-0.01em] transition-transform duration-[420ms] ease-[cubic-bezier(.34,1.56,.64,1)] active:scale-[0.96] active:duration-[90ms] lg:h-[60px] lg:w-auto lg:gap-5"
-            style={{ background: C.accent, color: C.onAccent }}
-          >
-            get started
-            <span
-              className="grid size-[42px] place-items-center rounded-full"
-              style={{ background: C.onAccent, color: C.accent }}
+      {/* The stage: whatever height is left, with the word sitting on its
+          floor and bleeding through it. MID moves as one. */}
+      <div className="relative z-10 min-h-0 flex-1">
+        <div ref={box} data-par-mid className="absolute inset-x-3 bottom-0 flex justify-center lg:inset-x-14 lg:justify-end">
+          <div ref={word} className="relative inline-block translate-y-[16%] leading-none">
+            {/* Skipp's face: behind the word. */}
+            {/* Clipped along the bottom only, which is what the peek needs: the
+                head tilts towards the pointer, and clipping every side would
+                shave the ends of the mortarboard. */}
+            <div
+              aria-hidden
+              className="absolute left-1/2 z-0 -translate-x-1/2"
+              style={{ ...FACE_BOX, clipPath: "inset(-40% -40% 0 -40%)" }}
             >
-              <IconArrowRight
-                size={18}
-                className="transition-transform duration-300 group-hover:translate-x-0.5"
-              />
+              <div data-peek className="h-full w-full">
+                <Skipp className="h-full w-full" />
+              </div>
+            </div>
+            <span
+              data-word
+              className="relative z-10 block font-black uppercase leading-[0.8] tracking-[-0.01em]"
+              style={{ fontFamily: DISPLAY, color: C.giant }}
+            >
+              <span className="sr-only">Skipp</span>
+              <span aria-hidden>skipp</span>
             </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => leave(onSignIn)}
-            className="hidden min-h-11 text-[16px] underline-offset-4 hover:underline lg:block"
-            style={{ color: C.dim }}
-          >
-            already on skipp? sign in
-          </button>
+            {/* Skipp's hands: in front of the word, on the same drawing. */}
+            <div data-hands aria-hidden className="absolute left-1/2 z-20 -translate-x-1/2" style={FACE_BOX}>
+              <SkippHands className="h-full w-full" />
+            </div>
+
+            {/* NEAR: what Skipp says, from the top left of its head, and the
+                stickers. Sized in the word's em, so they scale with it. */}
+            {/* The bubble's box is Skipp's box, so it is measured in the WORD's
+                em: inside the smaller near layer below, FACE_BOX would shrink to
+                a tenth of the head and the bubble would land on its mouth. */}
+            <div data-par-near aria-hidden className="pointer-events-none absolute left-1/2 z-30 -translate-x-1/2" style={FACE_BOX}>
+              <span data-bubble className="absolute bottom-[96%] right-[52%] whitespace-nowrap" style={{ fontSize: "max(15px, 0.048em)" }}>
+                <span data-bob className="block">
+                  <Bubble className="!text-[1em]">psst, 3 bunks left</Bubble>
+                </span>
+              </span>
+            </div>
+            <div data-par-near aria-hidden className="pointer-events-none absolute inset-0 z-30" style={{ fontSize: "max(14px, 0.075em)" }}>
+              <span data-sticker className="absolute left-0" style={{ bottom: "calc(100% + 0.4em)" }}>
+                <Sticker tilt={-9} className="!text-[1em]">
+                  75% or bust
+                </Sticker>
+              </span>
+              <span data-sticker className="absolute right-0" style={{ bottom: "calc(100% + 1.1em)" }}>
+                <Sticker tilt={7} tone="dark" dots className="!text-[1em]">
+                  minus the portal
+                </Sticker>
+              </span>
+            </div>
+          </div>
         </div>
-        <p
-          data-up
-          className="mt-9 hidden whitespace-nowrap font-mono text-[11px] font-medium leading-[1.6] tracking-[0.1em] lg:block"
-          style={{ color: C.faint }}
-        >
-          FREE · NOTHING STORED ON A SERVER · NOT AFFILIATED WITH SRM
-        </p>
       </div>
     </div>
   );

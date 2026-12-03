@@ -3,23 +3,22 @@
 import { useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { prefersReducedMotion } from "@/lib/motion";
-import { C } from "./kit";
+import { C, DISPLAY, PORTAL, SPRING, Skipp } from "./kit";
 
 /**
  * THE SEND-OFF: the tour's last button opens onto sign in.
  *
- * The orange grows out of the arch's button until it is the whole screen, the
- * hand writes "let's go." across it, and then the field lifts away like a
- * curtain with the sign in already standing behind it. The orange that floods
- * the screen is the arch's own, so it reads as the arch rising rather than as
- * a new thing arriving.
+ * Style 2's portal, played on a click: the `portal` field grows out of the
+ * button on the portal curve until it is the whole screen, Skipp pops up with a
+ * wink over "LET'S GO.", and then the field lifts away like a curtain with the
+ * sign in already standing behind it.
  *
  * It lives in the PAGE, not the tour, because it has to outlive the tour: the
  * moment the field covers the screen (`onCovered`) the page swaps the tour for
  * the sign in underneath, and the field then has to keep going.
  *
  * Reduced motion keeps the moment and loses the movement: the field fades up,
- * holds the words, and fades away. It never cuts.
+ * holds, and fades away. It never cuts.
  */
 export default function SendOff({
   from,
@@ -43,9 +42,9 @@ export default function SendOff({
     const el = root.current;
     if (!el) return;
     const field = el.querySelector("[data-so-field]");
+    const face = el.querySelector("[data-so-face]");
     const word = el.querySelector("[data-so-word]");
-    const swash = el.querySelector("[data-so-swash]");
-    if (!field || !word || !swash) return;
+    if (!field || !face || !word) return;
 
     const tl = gsap.timeline();
     if (prefersReducedMotion()) {
@@ -61,18 +60,13 @@ export default function SendOff({
       tl.fromTo(
         field,
         { clipPath: `circle(0px at ${x}px ${y}px)` },
-        { clipPath: `circle(${r}px at ${x}px ${y}px)`, duration: 0.8, ease: "expo.inOut" },
+        { clipPath: `circle(${r}px at ${x}px ${y}px)`, duration: 0.9, ease: PORTAL },
       )
         .call(() => covered.current())
-        .fromTo(
-          word,
-          { clipPath: "inset(-30% 100% -30% -4%)" },
-          { clipPath: "inset(-30% -4% -30% -4%)", duration: 0.7, ease: "power2.inOut" },
-          "-=0.1",
-        )
-        .fromTo(swash, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: "power2.inOut" }, "-=0.15")
-        .to({}, { duration: 0.35 })
-        .to(field, { yPercent: -100, duration: 0.85, ease: "expo.inOut" })
+        .fromTo(face, { yPercent: 40, scale: 0.6, opacity: 0 }, { yPercent: 0, scale: 1, opacity: 1, duration: 0.55, ease: SPRING }, "-=0.2")
+        .fromTo(word, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: SPRING }, "-=0.35")
+        .to({}, { duration: 0.45 })
+        .to(field, { yPercent: -100, duration: 0.9, ease: PORTAL })
         .call(() => finished.current());
     }
     return () => {
@@ -86,27 +80,15 @@ export default function SendOff({
     <div ref={root} aria-hidden className="pointer-events-none fixed inset-0 z-[70]">
       <div
         data-so-field
-        className="absolute inset-0 grid place-items-center"
-        style={{ background: C.accent, color: C.onAccent }}
+        className="absolute inset-0 flex flex-col items-center justify-center"
+        style={{ background: C.portal, color: C.onPortal }}
       >
-        <div className="relative">
-          <p data-so-word className="font-hand text-[76px] font-bold leading-none lg:text-[140px]">
-            let&rsquo;s go.
-          </p>
-          <svg viewBox="0 0 300 18" preserveAspectRatio="none" className="absolute -bottom-4 left-0 h-[18px] w-full overflow-visible">
-            <path
-              data-so-swash
-              pathLength={1}
-              d="M4 12 C 90 5, 196 4, 296 8"
-              fill="none"
-              stroke={C.onAccent}
-              strokeWidth={5}
-              strokeLinecap="round"
-              strokeDasharray="1"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+        <div data-so-face className="w-[150px] lg:w-[220px]">
+          <Skipp mood="wink" follow={false} className="h-auto w-full" />
         </div>
+        <p data-so-word className="mt-4 font-black uppercase leading-[0.85] [font-size:clamp(5rem,26vw,11rem)]" style={{ fontFamily: DISPLAY }}>
+          Let&rsquo;s go.
+        </p>
       </div>
     </div>
   );
