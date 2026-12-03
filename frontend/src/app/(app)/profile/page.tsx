@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/context/SessionContext";
-import { setTheme, THEMES, useTheme, useZineStock, ZINE_STOCKS } from "@/lib/theme";
+import { GLASS_MOODS, setTheme, THEMES, useGlassMood, useTheme, useZineStock, ZINE_STOCKS } from "@/lib/theme";
 import { revealIn, revealRows, useGsap } from "@/lib/motion";
 import { Button } from "@/components/ui";
 import { Marginalia, Rule, SectionHead, StickyAction } from "@/components/ui/editorial";
 import CreatorCredit from "@/components/CreatorCredit";
 import SkinPicker from "@/components/SkinPicker";
 import ZineStockPicker from "@/components/ZineStockPicker";
+import GlassMoodPicker from "@/components/GlassMoodPicker";
 import NotificationSetting from "@/components/NotificationSetting";
 import FeedbackSheet from "@/components/FeedbackSheet";
 import { IconChevronRight, IconSpeech } from "@/components/Icons";
@@ -44,6 +45,11 @@ export default function ProfilePage() {
   const stock = useZineStock();
   const zine = ZINE_STOCKS.find((s) => s.id === stock)!;
   const zineSwatch = [zine.paper, zine.ink, zine.trouble];
+  // Glass's tile shows the mood it will open in.
+  const glassMoodId = useGlassMood();
+  const glassMood = GLASS_MOODS.find((m) => m.id === glassMoodId)!;
+  const glassSwatch = [glassMood.ground, glassMood.glow[0], glassMood.ink];
+  const [moodOpen, setMoodOpen] = useState(false);
   const [name, setName] = useState(displayName);
   const [seededFrom, setSeededFrom] = useState(displayName);
   const [saved, setSaved] = useState(false);
@@ -180,6 +186,8 @@ export default function ProfilePage() {
                       // Zine prints on two stocks, so choosing it asks which,
                       // and tapping it again is how the stock is changed.
                       if (t.id === "zine") setStockOpen(true);
+                      // Glass runs by day or by night, asked the same way.
+                      if (t.id === "glass") setMoodOpen(true);
                     }}
                     // An odd count leaves the last look alone in a row, which
                     // reads as the overflow it is, so that one takes the width.
@@ -193,7 +201,7 @@ export default function ProfilePage() {
                       aria-hidden
                       className="flex size-8 shrink-0 overflow-hidden rounded-full border border-line"
                     >
-                      {(t.id === "zine" ? zineSwatch : t.swatch).map((c, i) => (
+                      {(t.id === "zine" ? zineSwatch : t.id === "glass" ? glassSwatch : t.swatch).map((c, i) => (
                         <span
                           key={i}
                           className="h-full flex-1"
@@ -206,7 +214,7 @@ export default function ProfilePage() {
                         {t.name}
                       </span>
                       <span className="block truncate text-callout text-text-3">
-                        {t.id === "zine" && active ? zine.name : t.note}
+                        {t.id === "zine" && active ? zine.name : t.id === "glass" && active ? glassMood.note : t.note}
                       </span>
                     </span>
                   </button>
@@ -377,6 +385,7 @@ export default function ProfilePage() {
       </div>
       <SkinPicker open={picking} onClose={() => setPicking(false)} />
       <ZineStockPicker open={stockOpen} onClose={() => setStockOpen(false)} />
+      <GlassMoodPicker open={moodOpen} onClose={() => setMoodOpen(false)} />
       <FeedbackSheet open={saying} onClose={() => setSaying(false)} />
     </>
   );

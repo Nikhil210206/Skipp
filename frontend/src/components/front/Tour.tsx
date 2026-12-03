@@ -22,6 +22,7 @@ import clayHome from "@/assets/front/clay-home.webp";
 import stoneHome from "@/assets/front/stone-home.webp";
 import inkHome from "@/assets/front/ink-home.webp";
 import zineHome from "@/assets/front/zine-home.webp";
+import glassHome from "@/assets/front/glass-home.webp";
 
 /**
  * THE TOUR.
@@ -770,6 +771,7 @@ function Maker({ nav }: { nav: Nav }) {
 
 /** In the order they are offered everywhere, then the default. */
 const LOOKS = [
+  { id: "glass", src: glassHome, screen: "#e6e9e6" },
   { id: "zine", src: zineHome, screen: "#eed7dc" },
   { id: "ticket", src: ticketHome, screen: "#f6f3ec" },
   { id: "brutal", src: brutalHome, screen: "#fdf6e3" },
@@ -781,6 +783,8 @@ const LOOKS = [
 ] as const satisfies readonly { id: Theme; src: unknown; screen: string }[];
 
 const MORE = THEMES.filter((t) => !t.structural && t.id !== "ink").length;
+const FULL = THEMES.filter((t) => t.structural).length;
+const WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 
 function Look({ nav }: { nav: Nav }) {
   const theme = useTheme();
@@ -803,17 +807,19 @@ function Look({ nav }: { nav: Nav }) {
       numeral="04"
       head={
         <Head lead="now make it" hand="yours.">
-          Seven looks rebuild the whole app, and {MORE} more colours wait in
+          {WORDS[FULL] ?? FULL} looks rebuild the whole app, and {MORE} more colours wait in
           Profile. Tap one to try it on.
         </Head>
       }
       object={
-        // Eight choices now, and on a 375x667 phone the chapter ran 24px over
-        // and scrolled. The room comes out of gaps and margins, never off a
-        // 44px target: 2px between the chips, and 6px off each side of the
-        // object, on short phones only.
-        <div className="mx-auto flex w-full max-w-[24rem] items-center gap-4 short:-my-1.5 lg:max-w-[30rem] lg:gap-8">
-          <div data-phone className="w-[46%] max-w-[176px] shrink-0 lg:max-w-[230px]">
+        // Nine choices. As one column of 44px chips they ran a 390x844 phone
+        // 59px over and a 375x667 one 44px over, and no gap could buy that
+        // back without going under the 44px floor. So on a phone the chips
+        // sit two to a row without their dots (the phone beside them shows
+        // the look), and the odd one out, Ink, spans both, as on Profile. A
+        // laptop has the height for one column with dots.
+        <div className="mx-auto flex w-full max-w-[24rem] items-center gap-3 short:-my-1.5 lg:max-w-[30rem] lg:gap-8">
+          <div data-phone className="w-[40%] max-w-[176px] shrink-0 lg:w-[46%] lg:max-w-[230px]">
             <PhoneFrame screen={shown.screen}>
               {LOOKS.map((l) => {
                 const name = THEMES.find((t) => t.id === l.id)?.name ?? l.id;
@@ -829,7 +835,7 @@ function Look({ nav }: { nav: Nav }) {
               })}
             </PhoneFrame>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5 short:gap-0.5">
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 lg:flex lg:flex-col">
             {LOOKS.map((l) => {
               const info = THEMES.find((t) => t.id === l.id);
               const on = l.id === shown.id;
@@ -843,7 +849,7 @@ function Look({ nav }: { nav: Nav }) {
                     haptic("select");
                     setTheme(l.id);
                   }}
-                  className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-full px-4 text-left transition-[background-color,color,box-shadow] duration-300"
+                  className="flex min-h-11 min-w-0 items-center gap-2 rounded-full transition-[background-color,color,box-shadow] duration-300 justify-center px-2 text-center last:col-span-2 max-[359px]:px-1 lg:justify-between lg:px-4 lg:text-left"
                   style={
                     on
                       ? { background: C.paper, color: C.onPaper }
@@ -852,7 +858,7 @@ function Look({ nav }: { nav: Nav }) {
                         { background: C.ground, color: C.text, boxShadow: `inset 0 0 0 2px ${C.line}` }
                   }
                 >
-                  <span className="min-w-0 truncate text-[14.5px] font-semibold">
+                  <span className="min-w-0 truncate text-[14.5px] font-semibold max-[359px]:text-[13px]">
                     {info?.name}
                     {l.id === "ink" && (
                       <span className="font-normal" style={{ opacity: 0.6 }}>
@@ -861,7 +867,7 @@ function Look({ nav }: { nav: Nav }) {
                       </span>
                     )}
                   </span>
-                  <span className="flex shrink-0 gap-1" aria-hidden>
+                  <span className="hidden shrink-0 gap-1 lg:flex" aria-hidden>
                     {info?.swatch.map((sw, k) => (
                       <span
                         key={k}

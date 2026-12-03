@@ -128,6 +128,27 @@ const typedFace = localFont({
   preload: false,
 });
 
+/**
+ * Glass's faces, from Nikhil's Style 2. Host Grotesk is the whole look's sans,
+ * thin and lowercase at display sizes; Doto sets the figures that matter by
+ * night, as a dot matrix. Both are variable and `preload: false`, so only a
+ * student running Glass fetches them.
+ */
+const glassSans = localFont({
+  src: "./fonts/host-grotesk-latin.woff2",
+  variable: "--font-glass-src",
+  weight: "300 800",
+  display: "swap",
+  preload: false,
+});
+const glassDots = localFont({
+  src: "./fonts/doto-latin.woff2",
+  variable: "--font-dots-src",
+  weight: "100 900",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: "Skipp, know before you bunk",
   description:
@@ -160,7 +181,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${signature.variable} ${display.variable} ${hand.variable} ${puffy.variable} ${ticketFace.variable} ${zineFace.variable} ${typedFace.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${signature.variable} ${display.variable} ${hand.variable} ${puffy.variable} ${ticketFace.variable} ${zineFace.variable} ${typedFace.variable} ${glassSans.variable} ${glassDots.variable} h-full antialiased`}
     >
       <head>
         {/* Applies the saved theme before paint so there is no flash. */}

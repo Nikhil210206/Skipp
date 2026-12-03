@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useTheme, type Theme } from "@/lib/theme";
@@ -24,6 +25,7 @@ import { useTheme, type Theme } from "@/lib/theme";
  * | register | rises out of its own line, then the loud cell is ticked |
  * | ticket   | the perforation tears along, then the word drops on it  |
  * | zine     | a rubber stamp, thumped onto the page at its own tilt   |
+ * | glass    | the name, plain, fading up: Style 2's header            |
  *
  * **Every one fits the 56px bar, level.** A first pass of the hand was 40px and
  * tilted -2 degrees: the tilt lifted the end of the word into the top edge of
@@ -35,7 +37,7 @@ import { useTheme, type Theme } from "@/lib/theme";
  * flight hands the element back to plain CSS, which shows it. Reduced motion
  * skips all of it. The typography lives in `globals.css` under `[data-mt]`.
  */
-type Look = "hand" | "brutal" | "stone" | "clay" | "terminal" | "register" | "ticket" | "zine";
+type Look = "hand" | "brutal" | "stone" | "clay" | "terminal" | "register" | "ticket" | "zine" | "glass";
 
 function lookFor(theme: Theme): Look {
   switch (theme) {
@@ -46,6 +48,7 @@ function lookFor(theme: Theme): Look {
     case "register":
     case "ticket":
     case "zine":
+    case "glass":
       return theme;
     default:
       return "hand";
@@ -82,8 +85,13 @@ function grow(el: Element, duration: number) {
 
 export default function MastheadTitle({ text }: { text: string }) {
   const look = lookFor(useTheme());
+  const pathname = usePathname();
   const root = useRef<HTMLSpanElement>(null);
-  const shown = look === "terminal" ? slug(text) : text;
+  // Glass's Home and Attendance open with their own heading, as Style 2's
+  // screens do, so the bar carries the product's name there instead of a
+  // second copy of the screen's. Everywhere else it names the screen.
+  const glassName = look === "glass" && (pathname === "/dashboard" || pathname === "/attendance");
+  const shown = look === "terminal" ? slug(text) : glassName ? "Skipp" : text;
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -202,6 +210,11 @@ export default function MastheadTitle({ text }: { text: string }) {
           // composes with, so it lands at its own angle.
           tl.fromTo(word, { scale: 1.8, opacity: 0 }, { scale: 0.96, opacity: 1, duration: 0.18, ease: "power3.in" });
           tl.to(word, { scale: 1, duration: 0.24, ease: "back.out(3)", clearProps: "transform,opacity" });
+          break;
+        }
+        case "glass": {
+          // Style 2's entrance: fade and lift, long settle.
+          tl.fromTo(word, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out", clearProps: "transform,opacity" });
           break;
         }
       }

@@ -9,6 +9,8 @@
 
 import { useSyncExternalStore } from "react";
 import {
+  GLASS_MOOD_KEY,
+  GLASS_NIGHT_BAR,
   LEGACY_THEMES,
   THEME_STORAGE_KEY,
   ZINE_NIGHT_BAR,
@@ -28,6 +30,7 @@ export type Theme =
   | "register"
   | "ticket"
   | "zine"
+  | "glass"
   | "rose"
   | "ember"
   | "gold"
@@ -52,8 +55,17 @@ export type ThemeInfo = {
 };
 
 export const THEMES: ThemeInfo[] = [
-  // The full looks, in the order they are offered everywhere: Zine, the
-  // newest, then Ticket and Brutal, Terminal and Register, Clay and Stone.
+  // The full looks, in the order they are offered everywhere: Glass, the
+  // newest, then Zine, Ticket and Brutal, Terminal and Register, Clay and
+  // Stone.
+  {
+    id: "glass",
+    name: "Glass",
+    note: "Real glass, day or night",
+    bar: "#e6e9e6",
+    swatch: ["#e6e9e6", "#ff7a3d", "#1a1c1b"],
+    structural: true,
+  },
   {
     id: "zine",
     name: "Zine",
@@ -241,6 +253,7 @@ function readTheme(): Theme {
 /** The status bar for a theme, which for Zine depends on its stock. */
 function barFor(t: Theme): string | undefined {
   if (t === "zine" && readStock() === "night") return ZINE_NIGHT_BAR;
+  if (t === "glass" && readGlassMood() === "night") return GLASS_NIGHT_BAR;
   return THEMES.find((x) => x.id === t)?.bar;
 }
 
@@ -325,6 +338,55 @@ export function useZineStock(): ZineStock {
 }
 
 /**
+ * GLASS'S TWO MOODS, from Nikhil's Style 2: Calm by day (a fog ground, thin
+ * lowercase type, frosted pills) and Night (the same on near black, with the
+ * figures that matter in a dot matrix). The mood never moves the layout, only
+ * colour and type, so it is a property of Glass rather than a look of its own,
+ * asked when Glass is chosen exactly as Zine asks for its stock.
+ */
+export type GlassMood = "day" | "night";
+
+export const GLASS_MOODS: {
+  id: GlassMood;
+  name: string;
+  note: string;
+  ground: string;
+  ink: string;
+  glow: [string, string, string];
+}[] = [
+  { id: "day", name: "Day", note: "Fog and glass", ground: "#e6e9e6", ink: "#1a1c1b", glow: ["#ff7a3d", "#ffb35c", "#3fa393"] },
+  { id: "night", name: "Night", note: "Dots on black", ground: GLASS_NIGHT_BAR, ink: "#ededed", glow: ["#ff6a2b", "#7a2a10", "#2f5f57"] },
+];
+
+function readGlassMood(): GlassMood {
+  return document.documentElement.dataset.glass === "night" ? "night" : "day";
+}
+
+export function setGlassMood(m: GlassMood): void {
+  const root = document.documentElement;
+  if (m === "night") root.dataset.glass = "night";
+  else delete root.dataset.glass;
+  const bar = barFor(readTheme());
+  if (bar) {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", bar);
+  }
+  try {
+    if (m === "night") localStorage.setItem(GLASS_MOOD_KEY, "night");
+    else localStorage.removeItem(GLASS_MOOD_KEY);
+  } catch {
+    /* storage unavailable, the mood still applies for this session */
+  }
+  for (const l of listeners) l();
+}
+
+/** Glass's mood, whether or not Glass is the look on screen. */
+export function useGlassMood(): GlassMood {
+  return useSyncExternalStore(subscribe, readGlassMood, () => "day" as GlassMood);
+}
+
+/**
  * The full looks that change how Home and Attendance are COMPOSED, not only
  * how they are styled.
  *
@@ -335,9 +397,9 @@ export function useZineStock(): ZineStock {
  * rubber stamps. So those two screens swap in their own composition, and every
  * other screen stays shared and is restyled by CSS like any other look.
  */
-export type Composition = "register" | "ticket" | "zine";
+export type Composition = "register" | "ticket" | "zine" | "glass";
 
 export function useComposition(): Composition | null {
   const t = useTheme();
-  return t === "register" || t === "ticket" || t === "zine" ? t : null;
+  return t === "register" || t === "ticket" || t === "zine" || t === "glass" ? t : null;
 }

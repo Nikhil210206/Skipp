@@ -347,7 +347,67 @@ is deployment and true push notifications.
 Entries below are newest first. **When something breaks, read the relevant entry first**: most
 oddities here (login shell, empty calendar, 429s, duplicated course codes) are already diagnosed.
 
-### DONE: The CGPA planner (2026-11-19, latest)
+### DONE: Glass, a full look with real glass in it (2026-12-03, latest)
+
+Asked for from two reference screens (a fog ground with a warm orb, and a
+black one with a dot-matrix figure and a glass sphere). It is Nikhil's Style 2
+(Calm by day, Night by night) as a Skipp look. Chosen with the user, one question
+each: **one look with a day or night mood**, **real glass over the figure**,
+**no trend line**, and **Home plus Attendance composed**, the rest restyled in CSS.
+
+- **The mood is a stock, like Zine's.** `data-glass="night"` on `<html>`, stored as
+  `skipp.glass-mood`, set before paint by `THEME_INIT_SCRIPT` with the bar
+  `GLASS_NIGHT_BAR`. Tapping the Glass tile on Profile opens
+  `components/GlassMoodPicker.tsx` ("Day or night?"), which applies live.
+- **Two faces, bundled**: Host Grotesk (text, 300 for display) and Doto (the dot
+  matrix, night only) in `src/app/fonts`, both `preload: false`. **Doto is only
+  for big figures**: at 20px the ".3%" beside the term figure was a smudge, so
+  small figures stay in Host (`.glass-word`).
+- **The glass is WebGL** (`components/looks/GlassLens.tsx`): a rounded box SDF
+  with a circular bevel for the normal, three refracted samples for the colour
+  split, a fresnel rim and two speculars, at 0.8x device pixels. **Its texture is
+  painted from the DOM**: the ground, the glows (the same `Glow[]` the CSS
+  gradient uses, so the two cannot disagree), anything marked `data-glass-paint`,
+  and text a character at a time from `Range` rects. It repaints only while the
+  host mutates, fonts land or the mood changes, and stops off screen. Reduced
+  motion draws one still frame; a lost context hides the canvas and the figure
+  underneath is the fallback.
+- **Trap: never call `WEBGL_lose_context.loseContext()` in cleanup.** React dev
+  runs the effect twice on the same canvas, the second run gets the lost context
+  back, and the shader "fails to compile" with a null log. Cleanup deletes the
+  texture, buffer and program instead.
+- **Trap: a wide bevel smears the content.** At `uR * 1.15` nearly the whole
+  pebble was rim and text at the edge threw rainbow streaks. The bevel is half
+  the short side and the bend is 0.42.
+- **No trend and no weekly bunk count**, because the portal reports totals only.
+  The term figure, the margin ("32 bunks left this term") and the week as bars
+  are what the data can honestly say. **The week bars are the TIMETABLE**
+  (hours each day order puts on the day, and how many have gone by), never
+  attendance; today is dotted.
+- **One accent per screen holds by night**: the nav pill and today's bar are
+  light, so "Plan a leave" is the only orange. Trouble is red with a word
+  ("Must attend", "On the line" outlined); safe subjects stay grey.
+- Glass leads `THEMES` and the tour's look chapter, with a real screenshot
+  (`assets/front/glass-home.webp`, 780x1688, the day mood, taken mid drift so
+  the glass is magnifying the 7). The chapter's copy counts the full looks from
+  `THEMES` now instead of saying a number.
+- **Nine chips did not fit one column on any phone**: 59px over at 390x844 and
+  44px at 375x667, with every chip already at the 44px floor. Below `lg` the
+  chips sit two to a row without their colour dots (the phone beside them
+  shows the look) and Ink, the odd one out, spans both; below 360px the names
+  drop to 13px so "Terminal" and "Register" are not cut. A laptop keeps one
+  column with dots. Measured with nothing to scroll at 320x568, 375x667,
+  390x844 and 1440x900.
+
+Verified in the DevTools browser against `?fixture=1` with no backend: Home and
+Attendance by day and night at 390, Home by night at 320, Schedule, Calendar,
+Marks and Profile, reduced motion (no element left hidden, the lens drawn
+still), no horizontal overflow, no console errors, `tsc` and eslint on the
+changed files clean. **Not verified:** a real phone (and the lens's frame cost
+there), the mood picker opened from Profile, the leave planner and CGPA sheets
+in Glass, and the desktop side rail.
+
+### DONE: The CGPA planner (2026-11-19)
 
 Asked for as "a cgpa grade predictor built in". `components/CgpaPlanner.tsx`
 is a full screen `Panel` opened from a new "Plan your CGPA" action at the foot

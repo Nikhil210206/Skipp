@@ -2519,3 +2519,348 @@ html[data-theme="zine"] button[data-do][aria-pressed="true"]:not([data-day]) .bo
 html[data-theme="zine"] [data-surface]:not([data-optional]) > [data-spine] {
   width: 2px;
 }
+
+/* ============================================================
+   GLASS, the eighth full look: Nikhil's Style 2 inside Skipp.
+
+   Two moods and one layout. By day it is Style 2's Calm: a fog ground, Host
+   Grotesk thin and quiet at display sizes, the one action a solid ink pill.
+   By night (`data-glass="night"`, chosen in the pop-up that opens when Glass
+   is picked) it is Calm on near black, with the figures that matter set in
+   Doto, a dot matrix, like an instrument. The mood never moves the layout.
+
+   Home and Attendance are composed (components/looks/GlassHome.tsx and
+   GlassAttendance.tsx, with a real WebGL lens in GlassLens.tsx). Every other
+   screen is restyled here through the usual markers.
+
+   The rules Style 2 brings, kept: no eyebrows (labels are sentence case, not
+   tracked capitals), no drop shadows, lists on hairlines, one glass object a
+   screen, glows only ever soft and only inside the orb or behind the glass.
+   And Skipp's own: colour marks trouble, and always with a word.
+   ============================================================ */
+html[data-theme="glass"] {
+  color-scheme: light;
+  --color-ink-0: #e6e9e6;
+  /* Style 2's surface is LIGHTER than the fog, so a card lifts off the page
+     the way frosted glass catches light. Inputs and secondary buttons sit a
+     step darker, where a lighter fill would vanish. */
+  --color-ink-1: #f3f4f1;
+  --color-ink-2: #dadeda;
+  --color-ink-3: #ced3ce;
+  /* rgba(26 28 27 / 0.18) composited on the fog. */
+  --color-line: #c1c4c1;
+  --color-line-soft: #d4d7d4;
+  --color-line-strong: #9da29f;
+  /* On the fog: 15.0, 5.0 and 4.6 to 1. */
+  --color-text-1: #1a1c1b;
+  --color-text-2: #5a6260;
+  --color-text-3: #626967;
+  /* The accent is a fill, never text: the solid ink pill. */
+  --color-accent: #1a1c1b;
+  --color-accent-ink: #f2f4f2;
+  --color-safe: #1e6b3a;
+  --color-watch: #865606;
+  --color-risk: #a3300f;
+
+  --font-sans: var(--font-glass-src), system-ui, sans-serif;
+  --font-look: var(--font-glass-src), system-ui, sans-serif;
+
+  --radius-control: 999px;
+  --radius-card: 28px;
+  --radius-sheet: 32px;
+  --shadow-lift: none;
+  /* No drop shadows in Style 2: an overlay is told apart by a hairline. */
+  --shadow-float: 0 0 0 1px rgb(26 28 27 / 0.12);
+
+  /* The orb and the glass. These four only ever appear blurred. */
+  --glass-capsule: #c93a17;
+  --glow-warm: #ff7a3d;
+  --glow-amber: #ffb35c;
+  --glow-cool: #3fa393;
+  /* The floating tab bar: a solid ink pill with a fog lozenge on the open
+     tab, as in the reference. */
+  --glass-nav: #1a1c1b;
+  --glass-nav-ink: rgb(242 244 242 / 0.62);
+  --glass-nav-pill: #f2f4f2;
+  --glass-nav-on: #1a1c1b;
+  /* The week's today bar: the one dot texture on the page. */
+  --glass-dot: rgb(242 244 242 / 0.35);
+  --glass-today: #1a1c1b;
+}
+
+html[data-theme="glass"][data-glass="night"] {
+  color-scheme: dark;
+  --color-ink-0: #0b0b0c;
+  --color-ink-1: #161618;
+  --color-ink-2: #1f1f22;
+  --color-ink-3: #2a2a2e;
+  /* rgba(237 237 237 / 0.14) composited on near black. */
+  --color-line: #2b2b2c;
+  --color-line-soft: #1c1c1e;
+  --color-line-strong: #4a4a4d;
+  /* 16.5, 6.2 and 4.7 to 1. */
+  --color-text-1: #ededed;
+  --color-text-2: #8c8c8c;
+  --color-text-3: #7d7d7d;
+  /* By night the one action is orange, as in the reference, and trouble is a
+     pinker red so the two never read as one. */
+  --color-accent: #f2853a;
+  --color-accent-ink: #0b0b0c;
+  --color-safe: #7bd88f;
+  --color-watch: #e9b949;
+  --color-risk: #ff6f61;
+  --shadow-float: 0 0 0 1px rgb(237 237 237 / 0.12);
+
+  --glass-capsule: #2a1208;
+  --glow-warm: #ff6a2b;
+  --glow-amber: #7a2a10;
+  --glow-cool: #2f5f57;
+  --glass-nav: #19191b;
+  --glass-nav-ink: rgb(237 237 237 / 0.6);
+  /* Light, not orange: the reference's orange pill would put a second accent
+     beside "Plan a leave", and Skipp keeps one accent a screen. */
+  --glass-nav-pill: #ededed;
+  --glass-nav-on: #0b0b0c;
+  --glass-dot: rgb(11 11 12 / 0.45);
+  --glass-today: #ededed;
+}
+
+/* ---------- the composed pieces' type ---------- */
+.glass-title {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-size: 2.125rem;
+  line-height: 1.1;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+/* The figures that matter: thin by day, a dot matrix by night. */
+.glass-num {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-glass="night"] .glass-num {
+  font-family: var(--font-dots-src), ui-monospace, monospace;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+/* Sized so two digits and their small ".4% overall" end before the glass,
+   which rests over the right fifth of the hero. */
+/* A word inside a figure stays in the sans, whatever the mood. */
+.glass-num .glass-word {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.glass-giant {
+  font-size: clamp(6rem, 38vw, 10rem);
+}
+html[data-glass="night"] .glass-giant {
+  font-size: clamp(5.5rem, 33vw, 9rem);
+}
+
+/* The week's bars: the days gone solid, the days to come faint, today the
+   accent with the page's one patch of dots, and a day off an outline. Mixed
+   from the text colour, so both moods get the same contrast between them.
+   Prefixed with the theme so no mood rule can outrank today. */
+html[data-theme="glass"] [data-glass-bar] {
+  background: color-mix(in oklab, var(--color-text-1) 24%, transparent);
+}
+html[data-theme="glass"] [data-glass-bar="future"] {
+  background: color-mix(in oklab, var(--color-text-1) 8%, transparent);
+}
+html[data-theme="glass"] [data-glass-bar="today"] {
+  background-color: var(--glass-today);
+  background-image: radial-gradient(circle, var(--glass-dot) 1.3px, transparent 1.7px);
+  background-size: 7px 7px;
+  background-position: 1px 1px;
+}
+html[data-theme="glass"] [data-glass-bar][data-off] {
+  background: none;
+  border: 1.5px dashed var(--color-line-strong);
+}
+
+/* ---------- the shared screens ---------- */
+
+/* Display type is quiet but huge: thin, tight, never bold. */
+html[data-theme="glass"] main :is(h1, h2, .text-poster, .text-display, .text-mega, .text-hero, .text-title):not(.text-label) {
+  font-weight: 300;
+}
+html[data-theme="glass"] main :is(.text-poster, .text-display, .text-mega) {
+  letter-spacing: -0.045em;
+}
+html[data-theme="glass"] .text-headline {
+  font-weight: 500;
+}
+/* NO EYEBROWS. Every small capital label in the app becomes a plain
+   sentence case line, which is Style 2's rule and also reads better. */
+html[data-theme="glass"] .text-label {
+  text-transform: none;
+  letter-spacing: -0.005em;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+html[data-theme="glass"] [data-band] {
+  font-size: 1.0625rem;
+  color: var(--color-text-1);
+}
+/* Chips are pills in the body face, never tracked capitals. */
+html[data-theme="glass"] [data-chip] {
+  font-size: 0.8125rem;
+  padding: 0.35rem 0.75rem;
+}
+
+/* Meters: a rounded track, a rounded fill, and the line a short upright. */
+html[data-theme="glass"] [data-meter] {
+  height: 6px;
+  border-radius: 999px;
+}
+html[data-theme="glass"] [data-meter-fill] {
+  border-radius: 999px;
+}
+html[data-theme="glass"] [data-meter] > span[aria-hidden] {
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--color-text-2);
+}
+
+/* Buttons: pills, medium weight. The primary is the accent fill. */
+html[data-theme="glass"] [data-btn] {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+html[data-theme="glass"] [data-segmented] {
+  border-color: transparent;
+  background: var(--color-ink-2);
+}
+html[data-theme="glass"] [data-segment][aria-selected="true"] {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+/* THE TAB BAR FLOATS. Style 2's app bar is a pill, never full width, so the
+   bar's own strip goes clear and its list becomes the pill. Content scrolls
+   behind it, which is the point of a floating bar. Opaque, still with no
+   backdrop-filter, for the reason BottomNav gives. */
+html[data-theme="glass"] [data-nav] {
+  background: transparent;
+}
+html[data-theme="glass"] [data-nav] > .rule,
+html[data-theme="glass"] [data-nav-dot] {
+  display: none;
+}
+html[data-theme="glass"] [data-nav] > ul {
+  width: min(330px, calc(100% - 48px));
+  margin: 0 auto max(14px, env(safe-area-inset-bottom));
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--glass-nav);
+}
+html[data-theme="glass"][data-glass="night"] [data-nav] > ul {
+  box-shadow: inset 0 0 0 1px rgb(237 237 237 / 0.1);
+}
+html[data-theme="glass"] [data-nav-pill] {
+  background: none;
+}
+html[data-theme="glass"] [data-nav-pill]::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 999px;
+  background: var(--glass-nav-pill);
+}
+html[data-theme="glass"] [data-nav-item] {
+  color: var(--glass-nav-ink);
+  min-height: 50px;
+}
+html[data-theme="glass"] [data-nav-item][aria-current="page"],
+html[data-theme="glass"] [data-nav-item][data-drag-active] {
+  color: var(--glass-nav-on);
+}
+html[data-theme="glass"] [data-dragging] [data-nav-item]:not([data-drag-active]) {
+  color: var(--glass-nav-ink);
+}
+
+/* The masthead's name: Host Grotesk, plain, sentence case. */
+[data-mt="glass"] [data-mt-word] {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--color-text-1);
+}
+
+/* The profile mark: an outlined circle, as in the reference. */
+html[data-theme="glass"] [data-mark-tile] {
+  background: transparent;
+  border-color: var(--color-text-1);
+}
+html[data-theme="glass"] [data-mark-tile] svg {
+  color: var(--color-text-1);
+}
+
+/* CALENDAR. Selected is the accent pill, the one fill on the grid; today
+   keeps its underline. A day off stays the coloured date. */
+html[data-theme="glass"] [data-day][aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px 50%;
+  width: 44px;
+  margin-left: -22px;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+html[data-theme="glass"] [data-day][aria-pressed="true"] > span {
+  color: var(--color-accent-ink);
+}
+
+/* SCHEDULE. The day orders are a row of pills; the chosen one is filled. */
+html[data-theme="glass"] [data-do-marker] {
+  display: none;
+}
+html[data-theme="glass"] button[data-do]:not([data-day]) {
+  margin: 0 3px;
+  padding: 10px 0 8px;
+  gap: 4px;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-ink-2);
+}
+html[data-theme="glass"] button[data-do]:not([data-day]) [data-track] {
+  display: none;
+}
+html[data-theme="glass"] button[data-do]:not([data-day]) > span:first-of-type {
+  font-family: var(--font-glass-src), system-ui, sans-serif;
+  font-weight: 300;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--color-text-1);
+}
+html[data-glass="night"][data-theme="glass"] button[data-do]:not([data-day]) > span:first-of-type {
+  font-family: var(--font-dots-src), ui-monospace, monospace;
+  font-weight: 900;
+}
+html[data-theme="glass"] button[data-do][aria-pressed="true"]:not([data-day]) {
+  background: var(--color-accent);
+}
+html[data-theme="glass"] button[data-do][aria-pressed="true"]:not([data-day]) > span:first-of-type {
+  color: var(--color-accent-ink);
+}
+html[data-theme="glass"] button[data-do][aria-pressed="true"]:not([data-day]) .bg-accent {
+  background: var(--color-accent-ink);
+}
+html[data-theme="glass"] button[data-do][aria-pressed="true"]:not([data-day]) .border-text-3 {
+  border-color: var(--color-accent-ink);
+}
+
+/* By night the big figures on the shared screens are dot matrix too. Only
+   the tabular ones: words at poster size stay in Host Grotesk. */
+html[data-theme="glass"][data-glass="night"] main :is(.text-poster, .text-display, .text-mega).tnum {
+  font-family: var(--font-dots-src), ui-monospace, monospace;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
