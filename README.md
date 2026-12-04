@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://skipp.life">
-    <img src="docs/readme/hero.webp" width="100%" alt="Skipp, know before you bunk. Three phones showing Skipp in the Brutal, Ticket and Ink looks.">
+    <img src="docs/readme/hero.webp" width="100%" alt="Skipp, know before you bunk. Skipp the mascot peeks over a giant wordmark beside three phones in the Ticket, black Glass and Zine looks.">
   </a>
 </p>
 
@@ -14,8 +14,7 @@
 
 Skipp signs into the SRM portal for you and turns your attendance, marks and timetable into a
 fast app that installs to your home screen. It tells you how many classes you can still miss,
-shows what a leave will cost before you take it, and works out the grade you're on track for
-from your own internals.
+shows what a leave will cost before you take it, and plans the grades your CGPA needs.
 
 Not affiliated with SRM. Your password and your data are never stored on a server, ours or
 anyone else's.
@@ -26,54 +25,62 @@ anyone else's.
 
 - **Can I bunk?** Every subject tells you how many more classes you can skip and stay above
   75%, or how many you need to attend in a row to climb back.
-- **Leave planner.** Pick a day or a range, mark it as leave or OD/ML, and see the hit subject
-  by subject before you take it: new margins, the earliest date you'd be back above 75%, and a
-  warning if anything would drop below the line.
-- **Marks and a grade forecast.** Internals component by component, the grade each subject is
-  on track for, and what the final exam needs to hold it.
+- **Leave planner.** Pick a day or a range and see the hit subject by subject before you take
+  it: the margin you'd have left, and how many classes it takes to get back if anything drops
+  below the line.
+- **Marks and a CGPA planner.** Internals test by test, the grade each subject is on pace for,
+  and a planner that either works out your CGPA from the grades you pick or finds the cheapest
+  grades that hit the CGPA you want.
 - **Timetable by day order**, the way SRM actually runs a term. Add classes the portal doesn't
   list, mark a course optional so it stops counting, and save the whole week as a picture.
-- **Calendar** with day orders and holidays from the portal's own planner, including how long
-  each break really is (yes, it spots the long weekends).
-- **Installs like an app** on iOS and Android, full screen, no browser bar. A nudge 30 and 5
-  minutes before class, and a note when the portal marks your attendance.
+- **Calendar** with day orders and holidays from the portal's own planner. Tap a date to see
+  its classes, and it tells you how long each break really is (yes, it spots the long weekends).
+- **What changed.** Open the app after the portal moves and a pop-up rolls each number from
+  what it was to what it is: a new mark, a margin that grew, a subject that slipped.
+- **Installs like an app** on iOS and Android, full screen, no browser bar, with a nudge when
+  class is close.
 - **A real desktop layout** past 1024px, with a sidebar, not a phone screen stretched wide.
-- **21 looks** to wear it in. See below.
+- **23 looks** to wear it in. See below.
 
 ---
 
 ## Pick a look
 
-Themes in Skipp aren't recolours. Six **full looks** change how the app is built (shapes,
-borders, type, sometimes the whole layout of a screen) and fifteen **skins** recolour the
+Themes in Skipp aren't recolours. Eight **full looks** change how the app is built (shapes,
+type, materials, sometimes the whole layout of a screen) and fifteen **skins** recolour the
 default. Here are three of them.
+
+### Glass
+
+<img src="docs/readme/glass.webp" width="100%" alt="The Glass look in black: Home with the figure in a glowing pebble under a real glass lens, Attendance with a dot matrix figure and a glass sphere, and the Calendar.">
+
+Real glass over your figure, drawn live in WebGL, bending the numbers under it. Black, with a
+dot matrix figure and one warm light for the glass to catch. Every control is frosted glass,
+and the lens can be picked up and moved off whatever it's covering. There's a soft fog mood
+for the daytime too.
 
 ### Ticket
 
 <img src="docs/readme/ticket.webp" width="100%" alt="The Ticket look: Home as today's pass with a stub, Attendance as a term pass, and the calendar with today circled in pen.">
 
 Your term as a pass. Today's class is a ticket with a stub, your margin is a bunk pass you can
-spend, and today is circled in pen on the calendar. Ticket is one of two looks (with Register)
-that recompose Home and Attendance instead of just restyling them.
+spend, and today is circled in pen on the calendar.
 
-### Brutal
+### Zine
 
-<img src="docs/readme/brutal.webp" width="100%" alt="The Brutal look: Home, Attendance and Marks on cream with black borders, filled orange labels and hard offset shadows.">
+<img src="docs/readme/zine.webp" width="100%" alt="The Zine look on pink stock in blue ink: Home as a zine cover with a set of keys and a countdown, Attendance with barbed wire and a box of safety matches, and the month with today circled.">
 
-Cream, black rules and hard offset shadows. Every row becomes a bordered block, every label a
-filled slab, and nothing is subtle.
+Printed in two inks. Blue prints everything and red prints only trouble, so a subject that is
+short is the one thing on the page in red. The countdown is inked, attendance is a strand of
+barbed wire with its barb at 75%, and the classes you can still skip are a box of matches. It
+has a night stock too, cream on blueprint blue.
 
-### Ink
+Glass, Ticket and Zine (with Register) recompose Home and Attendance instead of just
+restyling them.
 
-<img src="docs/readme/ink.webp" width="100%" alt="The Ink look: Home, Attendance and Schedule in true black with a single orange accent.">
+### And the other twenty
 
-The default. True black, three greys, and one orange saved for the one thing to do. Colour
-marks trouble, never health: a screen full of safe subjects stays quiet, so the one that needs
-you is impossible to miss.
-
-### And the other eighteen
-
-<img src="docs/readme/palette.webp" width="100%" alt="All 21 looks: six full looks (Ticket, Brutal, Terminal, Register, Clay, Stone) and fifteen colour skins.">
+<img src="docs/readme/palette.webp" width="100%" alt="All 23 looks: eight full looks (Glass, Zine, Ticket, Brutal, Terminal, Register, Clay, Stone) and fifteen colour skins.">
 
 <sub>Screenshots use sample data, not a real student's.</sub>
 
@@ -131,7 +138,8 @@ Skipp handles other students' SRM passwords, so this section is not boilerplate.
 | --- | --- |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4, tokens in `globals.css`, one block per theme |
-| Motion | GSAP, one motion layer (`lib/motion.ts`), reduced motion handled in one place |
+| Motion | GSAP, one motion layer (`lib/motion.ts`), reduced motion handled in one place; Lenis on the way in |
+| Glass | A WebGL fragment shader over a texture painted from the page, with a still fallback |
 | PWA | Hand-written `public/sw.js` (network first) and local notifications |
 | Backend | Python, FastAPI |
 | Scraping | httpx, BeautifulSoup4 |
@@ -147,6 +155,10 @@ Skipp only ever reads a student's own data with their own credentials, stores no
 server-side, and goes easy on the portal: it caches aggressively and rate-limits itself.
 
 ---
+
+<p align="center">
+  <img src="docs/readme/footer.webp" width="100%" alt="Built by a student, for students. Skipp the mascot winks over a giant wordmark.">
+</p>
 
 <p align="center">
   Crafted by <a href="https://www.linkedin.com/in/nikhilb21/">Nikhil Balamurugan</a>.
