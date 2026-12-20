@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from typing import Optional
@@ -41,6 +42,8 @@ from core.feedback import (
 )
 from core.student_portal import looks_signed_out as sp_looks_signed_out
 from models.student_portal import (
+    StudentPortalHandoffRequest,
+    StudentPortalHandoffStatus,
     StudentPortalParseRequest,
     StudentPortalSnapshot,
 )
@@ -728,7 +731,14 @@ async def sp_captcha() -> StudentPortalCaptchaResponse:
     try:
         return await init_login_session()
     except StudentPortalClientError as e:
-        raise _fail(502, "upstream_error", str(e))
+        msg = str(e)
+        if "google_sso_required" in msg.lower():
+            raise _fail(
+                400,
+                "google_sso_required",
+                "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).",
+            )
+        raise _fail(502, "upstream_error", msg)
 
 
 def _get_fallback_calendar() -> list[CalendarDay]:
@@ -741,17 +751,39 @@ def _get_fallback_calendar() -> list[CalendarDay]:
     return []
 
 
-@app.post("/sp/parse", response_model=StudentPortalSnapshot)
-def sp_parse(req: StudentPortalParseRequest, request: Request) -> StudentPortalSnapshot:
-    """Parse report HTML captured from an authenticated student portal session."""
-    t0 = time.monotonic()
-    ip = _client_ip(request)
-    _sp_rate_check(request)
+# A handoff only completes after a human finishes a real Google sign-in on the
+# portal and then runs the bookmarklet. Doing that on a phone means leaving the
+# PWA for Safari and coming back, which routinely takes longer than the three
+# minutes this used to allow — the snapshot was discarded before anyone could
+# collect it. Fifteen minutes matches the lifetime the client keeps its pending
+# token for, so the two halves agree on when a handoff is still collectable.
+_HANDOFF_TTL_SECONDS = 900.0
+_HANDOFF_MAX_ITEMS = 500
+# In-process: a restart (Render's free tier spins down when idle) drops pending
+# handoffs. That is a lost sync, not a wrong one — the student taps again.
+_handoff_store: dict[str, tuple[float, StudentPortalSnapshot]] = {}
 
-    if not req.attendance_html and not req.marks_html:
+
+def _prune_handoff_store(now: float | None = None) -> None:
+    ts = now if now is not None else time.monotonic()
+    expired = [k for k, (expires_at, _) in _handoff_store.items() if expires_at <= ts]
+    for k in expired:
+        _handoff_store.pop(k, None)
+    if len(_handoff_store) > _HANDOFF_MAX_ITEMS:
+        oldest = sorted(_handoff_store.items(), key=lambda item: item[1][0])
+        for k, _ in oldest[: len(_handoff_store) - _HANDOFF_MAX_ITEMS]:
+            _handoff_store.pop(k, None)
+
+
+def _parse_portal_html(
+    attendance_html: str | None,
+    marks_html: str | None,
+) -> StudentPortalSnapshot:
+    """Parse captured Student Portal attendance and marks HTML into a snapshot."""
+    if not attendance_html and not marks_html:
         raise _fail(400, "missing_body", "Provide attendance_html or marks_html.")
 
-    if req.attendance_html and sp_looks_signed_out(req.attendance_html):
+    if attendance_html and sp_looks_signed_out(attendance_html):
         raise _fail(
             401,
             "session_expired",
@@ -764,37 +796,27 @@ def sp_parse(req: StudentPortalParseRequest, request: Request) -> StudentPortalS
     att_msg = marks_msg = None
     period = None
 
-    if req.attendance_html:
+    if attendance_html:
         try:
-            attendance = parse_sp_attendance(req.attendance_html)
-            period = sp_reported_period(req.attendance_html)
+            attendance = parse_sp_attendance(attendance_html)
+            period = sp_reported_period(attendance_html)
             att_status = "ready"
         except SPAttendanceUnavailable as e:
             att_status, att_msg = "gated", str(e)
     else:
         att_status, att_msg = "gated", "Attendance was not provided."
 
-    if req.marks_html:
-        if sp_looks_signed_out(req.marks_html):
+    if marks_html:
+        if sp_looks_signed_out(marks_html):
             marks_status, marks_msg = "gated", "The marks page session has expired."
         else:
             try:
-                marks = parse_sp_marks(req.marks_html)
+                marks = parse_sp_marks(marks_html)
                 marks_status = "ready"
             except SPMarksUnavailable as e:
                 marks_status, marks_msg = "gated", str(e)
     else:
         marks_status, marks_msg = "gated", "Marks were not fetched."
-
-    record_activity(
-        action="Student Portal Parse (WebView)",
-        username="webview session",
-        status="SUCCESS",
-        status_code=200,
-        details=f"Att: {att_status.upper()}, Marks: {marks_status.upper()}",
-        duration_s=time.monotonic() - t0,
-        ip=ip,
-    )
 
     return StudentPortalSnapshot(
         attendance=attendance,
@@ -807,6 +829,70 @@ def sp_parse(req: StudentPortalParseRequest, request: Request) -> StudentPortalS
         calendar=_get_fallback_calendar(),
         fetched_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+@app.post("/sp/parse", response_model=StudentPortalSnapshot)
+def sp_parse(req: StudentPortalParseRequest, request: Request) -> StudentPortalSnapshot:
+    """Parse report HTML captured from an authenticated student portal session."""
+    t0 = time.monotonic()
+    ip = _client_ip(request)
+    _sp_rate_check(request)
+
+    snap = _parse_portal_html(req.attendance_html, req.marks_html)
+
+    record_activity(
+        action="Student Portal Parse (Client)",
+        username="client session",
+        status="SUCCESS",
+        status_code=200,
+        details=f"Att: {snap.attendance_status.upper()}, Marks: {snap.marks_status.upper()}",
+        duration_s=time.monotonic() - t0,
+        ip=ip,
+    )
+    return snap
+
+
+@app.post("/sp/handoff", response_model=StudentPortalSnapshot)
+def sp_handoff_submit(req: StudentPortalHandoffRequest, request: Request) -> StudentPortalSnapshot:
+    """Parse and temporarily store a snapshot for a polling mobile PWA."""
+    t0 = time.monotonic()
+    ip = _client_ip(request)
+    _sp_rate_check(request)
+
+    snap = _parse_portal_html(req.attendance_html, req.marks_html)
+    now = time.monotonic()
+    _prune_handoff_store(now)
+    _handoff_store[req.token] = (now + _HANDOFF_TTL_SECONDS, snap)
+
+    record_activity(
+        action="Student Portal Handoff",
+        username="mobile handoff",
+        status="SUCCESS",
+        status_code=200,
+        details=f"Att: {snap.attendance_status.upper()}, Marks: {snap.marks_status.upper()}",
+        duration_s=time.monotonic() - t0,
+        ip=ip,
+    )
+    return snap
+
+
+_HANDOFF_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+@app.get("/sp/handoff/{token}", response_model=StudentPortalHandoffStatus)
+def sp_handoff_poll(token: str) -> StudentPortalHandoffStatus:
+    """Retrieve and consume a pending mobile handoff snapshot once."""
+    if not token or not _HANDOFF_TOKEN_RE.match(token):
+        raise _fail(400, "invalid_token", "Invalid sync handoff token.")
+    now = time.monotonic()
+    _prune_handoff_store(now)
+    entry = _handoff_store.pop(token, None)
+    if not entry:
+        return StudentPortalHandoffStatus(ready=False, snapshot=None)
+    expires_at, snap = entry
+    if expires_at <= now:
+        return StudentPortalHandoffStatus(ready=False, snapshot=None)
+    return StudentPortalHandoffStatus(ready=True, snapshot=snap)
 
 
 @app.post("/sp/login", response_model=StudentPortalSnapshot)
@@ -849,6 +935,8 @@ async def sp_login(req: StudentPortalLoginRequest, request: Request) -> StudentP
             duration_s=time.monotonic() - t0,
             ip=ip,
         )
+        if "google_sso_required" in msg.lower():
+            raise _fail(400, "google_sso_required", "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).")
         if "temporarily locked" in msg.lower():
             raise _fail(429, "account_locked", msg)
         if "Invalid captcha" in msg or "Failed to solve CAPTCHA" in msg:
@@ -1096,6 +1184,8 @@ async def sp_auto_login(req: LoginRequest, request: Request) -> StudentPortalSna
             duration_s=time.monotonic() - t0,
             ip=ip,
         )
+        if "google_sso_required" in msg.lower():
+            raise _fail(400, "google_sso_required", "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).")
         if "temporarily locked" in msg.lower():
             raise _fail(429, "account_locked", msg)
         if "Invalid captcha" in msg or "Failed to solve CAPTCHA" in msg:

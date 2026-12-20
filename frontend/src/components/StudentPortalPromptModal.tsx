@@ -15,9 +15,11 @@ import {
 } from "@/components/PortalFields";
 import {
   AuthError,
+  PortalError,
   initStudentPortalLogin,
   type StudentPortalCaptchaResponse,
 } from "@/lib/api";
+import { PortalGoogleSync } from "@/components/PortalGoogleSync";
 import {
   isRegistrationNumber,
   savePortalCredentials,
@@ -33,10 +35,13 @@ export default function StudentPortalPromptModal() {
     loginSource,
     autoImportAttendance,
     importAttendance,
+    extensionInstalled,
+    portalRequiresGoogleSso,
     student,
   } = useSession();
 
   const [open, setOpen] = useState(false);
+  const [googleSsoDetected, setGoogleSsoDetected] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,6 +120,11 @@ export default function StudentPortalPromptModal() {
       const data = await initStudentPortalLogin();
       setCaptchaSession(data);
     } catch (e) {
+      if (e instanceof PortalError && e.code === "google_sso_required") {
+        setGoogleSsoDetected(true);
+        setError(null);
+        return;
+      }
       console.error("Failed to load captcha:", e);
       setError(
         e instanceof Error ? e.message : "Failed to load captcha. Tap to try again."
@@ -123,6 +133,26 @@ export default function StudentPortalPromptModal() {
       setLoadingCaptcha(false);
     }
   };
+
+  const useGoogleSso =
+    portalRequiresGoogleSso || extensionInstalled || googleSsoDetected;
+
+  useEffect(() => {
+    if (!open || useGoogleSso) return;
+    let cancelled = false;
+    initStudentPortalLogin()
+      .then((data) => {
+        if (!cancelled) setCaptchaSession(data);
+      })
+      .catch((e) => {
+        if (!cancelled && e instanceof PortalError && e.code === "google_sso_required") {
+          setGoogleSsoDetected(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, useGoogleSso]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,6 +207,11 @@ export default function StudentPortalPromptModal() {
       }, 1000);
     } catch (err) {
       console.error("Portal login failed:", err);
+      if (err instanceof PortalError && err.code === "google_sso_required") {
+        setGoogleSsoDetected(true);
+        setError(null);
+        return;
+      }
       const isAuthErr =
         err instanceof AuthError &&
         (err.code === "wrong_password" || err.code === "user_not_found");
@@ -225,51 +260,64 @@ export default function StudentPortalPromptModal() {
         there.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3" noValidate>
-        <NetIdField id="portal-username" value={username} onChange={setUsername} disabled={locked} />
-        <PortalPasswordField
-          id="portal-password"
-          value={password}
-          onChange={setPassword}
-          disabled={locked}
+      {useGoogleSso ? (
+        <PortalGoogleSync
+          active={open}
+          onSuccess={() => {
+            const dismissKey = `skipp.portal_prompt_dismissed.${reg || "guest"}`;
+            sessionStorage.setItem(dismissKey, "1");
+            setOpen(false);
+            setSuccess(false);
+          }}
+          onDismiss={handleDismiss}
         />
-
-        {/* Only when reading the security check automatically failed. */}
-        {(captchaSession || loadingCaptcha) && (
-          <CaptchaField
-            id="portal-captcha"
-            session={captchaSession}
-            loading={loadingCaptcha}
-            error={null}
-            value={captchaInput}
-            onChange={setCaptchaInput}
-            onReload={() => void loadManualCaptcha()}
-            disabled={busy}
+      ) : (
+        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3" noValidate>
+          <NetIdField id="portal-username" value={username} onChange={setUsername} disabled={locked} />
+          <PortalPasswordField
+            id="portal-password"
+            value={password}
+            onChange={setPassword}
+            disabled={locked}
           />
-        )}
 
-        <PortalStatus
-          error={error}
-          done={success ? "Connected. Loading your attendance and marks." : null}
-        />
+          {/* Only when reading the security check automatically failed. */}
+          {(captchaSession || loadingCaptcha) && (
+            <CaptchaField
+              id="portal-captcha"
+              session={captchaSession}
+              loading={loadingCaptcha}
+              error={null}
+              value={captchaInput}
+              onChange={setCaptchaInput}
+              onReload={() => void loadManualCaptcha()}
+              disabled={busy}
+            />
+          )}
 
-        <div className="mt-1 flex flex-col gap-1">
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            full
-            disabled={locked || !username.trim() || !password}
-          >
-            {busy ? "Signing in" : success ? "Connected" : "Connect"}
-          </Button>
-          <Button type="button" variant="quiet" full onClick={handleDismiss} disabled={busy}>
-            Not now
-          </Button>
-        </div>
+          <PortalStatus
+            error={error}
+            done={success ? "Connected. Loading your attendance and marks." : null}
+          />
 
-        <PortalPromise />
-      </form>
+          <div className="mt-1 flex flex-col gap-1">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              full
+              disabled={locked || !username.trim() || !password}
+            >
+              {busy ? "Signing in" : success ? "Connected" : "Connect"}
+            </Button>
+            <Button type="button" variant="quiet" full onClick={handleDismiss} disabled={busy}>
+              Not now
+            </Button>
+          </div>
+
+          <PortalPromise />
+        </form>
+      )}
     </Modal>
   );
 }

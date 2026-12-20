@@ -52,12 +52,16 @@ REPORT_CONTENT_MARKERS = (
     "course code",
 )
 
-#: Markers of a signed-out response (login form or loader).
+#: Markers of a signed-out response (login form, Google SSO page, or loader).
 LOGIN_MARKERS = (
     "SCaptchaServlet",
     'name="password"',
     "LoginServlet",
     "login screen is loading",
+    "g_id_onload",
+    "/srmiststudentportal/slogin",
+    "accounts.google.com/gsi/client",
+    "official srmist google account",
 )
 
 

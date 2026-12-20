@@ -51,6 +51,7 @@ export type FailureCode =
   | "captcha"
   | "signin_limit"
   | "slow_portal"
+  | "google_sso_required"
   | "portal"
   | "unreachable";
 
@@ -167,11 +168,15 @@ export async function initStudentPortalLogin(): Promise<StudentPortalCaptchaResp
   if (res.ok) return (await res.json()) as StudentPortalCaptchaResponse;
 
   const parsed = await res.json().catch(() => undefined);
-  let detail: string | undefined = undefined;
-  if (typeof parsed?.detail === "string") {
-    detail = parsed.detail;
-  } else if (parsed?.detail && typeof parsed.detail.message === "string") {
-    detail = parsed.detail.message;
+  const raw = parsed?.detail;
+  const detail: string | undefined =
+    typeof raw === "string" ? raw : (raw?.message as string | undefined);
+  const code: string | undefined = typeof raw === "object" ? raw?.code : undefined;
+  if (code === "google_sso_required") {
+    throw new PortalError(
+      detail ?? "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).",
+      "google_sso_required",
+    );
   }
   throw new PortalError(detail ?? `Couldn't connect to portal (${res.status}).`, "portal");
 }
@@ -215,6 +220,12 @@ export async function submitStudentPortalLogin(
     throw new PortalError(detail ?? "Student portal sign-in failed.", "portal");
   }
   if (res.status === 400) {
+    if (code === "google_sso_required") {
+      throw new PortalError(
+        detail ?? "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).",
+        "google_sso_required",
+      );
+    }
     if (code === "invalid_credentials") {
       const isNetIdIssue = detail && /net id|registration number/i.test(detail);
       throw new AuthError(detail ?? "Wrong SRM NetID or password.", isNetIdIssue ? "user_not_found" : "wrong_password");
@@ -269,6 +280,54 @@ export async function parseStudentPortal(
     throw new AuthError(detail ?? "Student portal session expired. Please sign in again.", "wrong_password");
   }
   throw new PortalError(detail ?? `Could not parse student portal (${res.status}).`, "portal");
+}
+
+/**
+ * Submit captured portal HTML to a temporary mobile handoff token.
+ */
+export async function submitPortalHandoff(
+  token: string,
+  attendanceHtml?: string,
+  marksHtml?: string,
+): Promise<StudentPortalSnapshot> {
+  const base = apiBase();
+  let res: Response;
+  try {
+    res = await fetch(`${base}/sp/handoff`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token,
+        attendanceHtml: attendanceHtml ?? null,
+        marksHtml: marksHtml ?? null,
+      }),
+    });
+  } catch {
+    throw new PortalError("Can't reach Skipp. Check your connection.", "unreachable");
+  }
+  if (res.ok) return (await res.json()) as StudentPortalSnapshot;
+
+  const parsed = await res.json().catch(() => undefined);
+  const raw = parsed?.detail;
+  const detail: string | undefined =
+    typeof raw === "string" ? raw : (raw?.message as string | undefined);
+  throw new PortalError(detail ?? `Could not complete sync handoff (${res.status}).`, "portal");
+}
+
+/**
+ * Poll for a pending mobile handoff snapshot by token.
+ */
+export async function pollPortalHandoff(
+  token: string,
+): Promise<{ ready: boolean; snapshot?: StudentPortalSnapshot | null }> {
+  const base = apiBase();
+  const res = await fetch(`${base}/sp/handoff/${encodeURIComponent(token)}`, {
+    method: "GET",
+  });
+  if (!res.ok) {
+    throw new PortalError(`Could not check sync status (${res.status}).`, "portal");
+  }
+  return (await res.json()) as { ready: boolean; snapshot?: StudentPortalSnapshot | null };
 }
 
 /**
@@ -350,6 +409,12 @@ export async function autoStudentPortalLogin(
     throw new PortalError(detail ?? "Student portal sign-in failed.", "portal");
   }
   if (res.status === 400) {
+    if (code === "google_sso_required") {
+      throw new PortalError(
+        detail ?? "SRM Student Portal now uses Google Sign-In (@srmist.edu.in).",
+        "google_sso_required",
+      );
+    }
     if (code === "invalid_credentials") {
       const isNetIdIssue = detail && /net id|registration number/i.test(detail);
       throw new AuthError(detail ?? "Wrong SRM NetID or password.", isNetIdIssue ? "user_not_found" : "wrong_password");

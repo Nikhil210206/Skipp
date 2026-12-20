@@ -38,7 +38,14 @@ import {
   autoStudentPortalLogin,
   parseStudentPortal,
   refreshStudentPortal,
+  submitPortalHandoff,
 } from "@/lib/api";
+import {
+  decodePortalSyncHash,
+  detectExtension,
+  loadSyncKey,
+  requestExtensionSync,
+} from "@/lib/portalBridge";
 import {
   clearPortalOverride,
   enrichMarkTitles,
@@ -274,6 +281,14 @@ type SessionValue = {
   importAttendance: (req: StudentPortalLoginRequest) => Promise<void>;
   /** Import attendance or marks directly by parsing authenticated portal HTML. */
   importAttendanceHtml: (attendanceHtml?: string, marksHtml?: string) => Promise<void>;
+  /** Apply an already-parsed StudentPortalSnapshot (e.g. from mobile handoff). */
+  applyPortalSnapshot: (sp: StudentPortalSnapshot) => void;
+  /** True when the Skipp Sync desktop extension is detected. */
+  extensionInstalled: boolean;
+  /** True once backend/portal indicates NetID/password login was replaced by Google Sign-In. */
+  portalRequiresGoogleSso: boolean;
+  /** Sync attendance/marks via the Skipp browser extension. */
+  syncWithExtension: (interactive?: boolean) => Promise<"synced" | "needs_login" | "unavailable">;
   /** Automatically login and import attendance via OCR backend. */
   autoImportAttendance: (req: Credentials) => Promise<void>;
   portalAtt: PortalOverride | null;
@@ -340,6 +355,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [attendanceChanges, setChanges] = useState<AttendanceChange[]>([]);
   const [loadedReg, setLoadedReg] = useState<string | null>(null);
   const [portalAtt, setPortalAtt] = useState<PortalOverride | null>(null);
+  const [extensionInstalled, setExtensionInstalled] = useState(false);
+  const [portalRequiresGoogleSso, setPortalRequiresGoogleSso] = useState(false);
   const [isAutoSyncing, setIsAutoSyncingState] = useState(false);
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const setIsAutoSyncing = useCallback((syncing: boolean) => {
@@ -719,6 +736,108 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
   }, [snapshot, reg]);
 
+  const applyPortalSnapshot = useCallback((sp: StudentPortalSnapshot) => {
+    if (sp.attendanceStatus !== "ready" || !sp.attendance) return;
+    const titles = new Map(
+      (snapshot?.timetable.courses ?? []).map((c) => [
+        c.code.toUpperCase(),
+        c.title,
+      ]),
+    );
+    setPortalAtt((prev) => {
+      const override: PortalOverride = {
+        attendance: enrichTitles(sp.attendance!, titles),
+        marks: sp.marksStatus === "ready" ? sp.marks : (prev?.marks ?? null),
+        reportedPeriod: sp.reportedPeriod || prev?.reportedPeriod || null,
+        sessionCookie: sp.sessionCookie || prev?.sessionCookie || null,
+        fetchedAt: sp.fetchedAt || new Date().toISOString(),
+      };
+      if (reg) savePortalOverride(reg, override);
+      return override;
+    });
+  }, [snapshot, reg]);
+
+  const syncWithExtension = useCallback(
+    async (interactive = false): Promise<"synced" | "needs_login" | "unavailable"> => {
+      const present = await detectExtension();
+      if (!present) return "unavailable";
+      setExtensionInstalled(true);
+      const res = await requestExtensionSync(interactive);
+      if (res.ok && res.attendanceHtml) {
+        await importAttendanceHtml(res.attendanceHtml, res.marksHtml ?? undefined);
+        return "synced";
+      }
+      if (res.needsLogin) {
+        return "needs_login";
+      }
+      if (interactive && res.error) {
+        throw new Error(res.error);
+      }
+      return "unavailable";
+    },
+    [importAttendanceHtml],
+  );
+
+  // Detect Skipp Sync browser extension on mount & whenever it announces readiness.
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      const found = await detectExtension(400);
+      if (active && found) setExtensionInstalled(true);
+    };
+    void check();
+    const onReady = () => setExtensionInstalled(true);
+    window.addEventListener("skipp:extension-ready", onReady);
+    return () => {
+      active = false;
+      window.removeEventListener("skipp:extension-ready", onReady);
+    };
+  }, []);
+
+  // Consume #sp_payload=... returned by the 1-tap mobile/desktop bookmarklet.
+  useEffect(() => {
+    if (typeof window === "undefined" || restoring) return;
+    const hash = window.location.hash || "";
+    if (!hash.includes("sp_payload=")) return;
+
+    const search = new URLSearchParams(window.location.search);
+    const handoffToken = search.get("sp_handoff");
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const payload = await decodePortalSyncHash(hash);
+        // Strip payload from URL immediately so refreshes don't re-import.
+        search.delete("sp_sync");
+        search.delete("sp_handoff");
+        const cleanQuery = search.toString();
+        const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`;
+        window.history.replaceState(null, "", cleanUrl);
+
+        if (!payload || cancelled) return;
+        const isCrossContextHandoff = Boolean(handoffToken && handoffToken !== loadSyncKey());
+        if (isCrossContextHandoff && handoffToken) {
+          // Run handoff independently so a local Safari tab error (e.g. not
+          // signed into Skipp inside Safari) cannot drop the PWA's snapshot.
+          void submitPortalHandoff(
+            handoffToken,
+            payload.attendanceHtml,
+            payload.marksHtml,
+          ).catch((e) => {
+            console.warn("Failed to submit portal handoff:", e);
+          });
+        }
+        await importAttendanceHtml(payload.attendanceHtml, payload.marksHtml);
+      } catch (e) {
+        console.warn("Failed to process portal bookmarklet payload:", e);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restoring, importAttendanceHtml]);
+
   const autoImportInFlight = useRef<Promise<void> | null>(null);
   const autoImportAttendance = useCallback(async (req: Credentials): Promise<void> => {
     if (autoImportInFlight.current) {
@@ -753,6 +872,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         void savePortalCredentials(req);
         portalAuthFailed.current = false;
       } catch (err) {
+        if (err instanceof PortalError && err.code === "google_sso_required") {
+          setPortalRequiresGoogleSso(true);
+        }
         if (err instanceof AuthError && isBadCredentials(err)) {
           portalAuthFailed.current = true;
           clearPortalCredentials();
@@ -895,7 +1017,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setIsAutoSyncing(true);
         try {
           let succeeded = false;
-          if (portalAtt?.sessionCookie) {
+          const extResult = await syncWithExtension(false);
+          if (extResult === "synced") {
+            succeeded = true;
+          }
+          if (!succeeded && portalAtt?.sessionCookie) {
             try {
               await refreshPortalAttendance(portalAtt.sessionCookie);
               succeeded = true;
@@ -903,7 +1029,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
               console.warn("Portal session refresh failed:", portalErr);
             }
           }
-          if (!succeeded) {
+          if (!succeeded && !portalRequiresGoogleSso) {
             const pCreds = await getPortalCredentials();
             if (pCreds) {
               await autoImportAttendance(pCreds);
@@ -924,7 +1050,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } finally {
       bgRefreshing.current = false;
     }
-  }, [creds, snapshot, loginSource, installSnapshot, portalAtt, getPortalCredentials, autoImportAttendance, refreshPortalAttendance]);
+  }, [creds, snapshot, loginSource, installSnapshot, portalAtt, getPortalCredentials, autoImportAttendance, refreshPortalAttendance, syncWithExtension, portalRequiresGoogleSso]);
 
   // Refresh when the app is reopened / brought back to the foreground, if the
   // cached data has gone stale, so a class update shows up without any manual
@@ -1003,7 +1129,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
         // Academia mode with portal override
         let succeeded = false;
-        if (portalAtt?.sessionCookie && isMounted) {
+        const extResult = await syncWithExtension(false);
+        if (extResult === "synced") {
+          succeeded = true;
+        }
+        if (!succeeded && portalAtt?.sessionCookie && isMounted) {
           try {
             setIsAutoSyncing(true);
             await refreshPortalAttendance(portalAtt.sessionCookie);
@@ -1012,7 +1142,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             console.warn("Portal session refresh failed:", sessionErr);
           }
         }
-        if (!succeeded && isMounted) {
+        if (!succeeded && !portalRequiresGoogleSso && isMounted) {
           const pCreds = await getPortalCredentials();
           if (pCreds && isMounted) {
             setIsAutoSyncing(true);
@@ -1028,7 +1158,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     
     void silentSync();
     return () => { isMounted = false; };
-  }, [snapshot, creds, loginSource, portalAtt?.fetchedAt, portalAtt?.sessionCookie, autoImportAttendance, getPortalCredentials, refreshPortalAttendance, installSnapshot]);
+  }, [snapshot, creds, loginSource, portalAtt?.fetchedAt, portalAtt?.sessionCookie, autoImportAttendance, getPortalCredentials, refreshPortalAttendance, installSnapshot, syncWithExtension, portalRequiresGoogleSso]);
 
   // Drop the imported attendance and go back to academia (which may still be
   // gated). The escape hatch for when academia recovers but the app is showing
@@ -1099,47 +1229,41 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       } else {
         // 1. If portal is primary for attendance, sync portal first!
         if (isPortalPrimary && (!portalRecent || force)) {
-          if (portalAtt?.sessionCookie) {
+          let portalSynced = false;
+          const extStatus = await syncWithExtension(false);
+          if (extStatus === "synced") {
+            portalSynced = true;
+            updatedAnything = true;
+          }
+
+          if (!portalSynced && portalAtt?.sessionCookie) {
             try {
               await refreshPortalAttendance(portalAtt.sessionCookie);
+              portalSynced = true;
               updatedAnything = true;
             } catch (sessionErr) {
               console.error("Portal session refresh failed during manual refresh:", sessionErr);
-              const pCreds = await getPortalCredentials();
-              if (pCreds) {
-                try {
-                  await autoImportAttendance(pCreds);
-                  updatedAnything = true;
-                } catch (autoErr) {
-                  console.error("Auto import fallback failed:", autoErr);
-                  if (autoErr instanceof AuthError && isBadCredentials(autoErr)) {
-                    authFailed = true;
-                  }
-                  window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
-                }
-              } else {
-                window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
-              }
             }
-          } else {
+          }
+
+          if (!portalSynced && !portalRequiresGoogleSso) {
             const pCreds = await getPortalCredentials();
             if (pCreds) {
               try {
                 await autoImportAttendance(pCreds);
+                portalSynced = true;
                 updatedAnything = true;
               } catch (portalErr) {
                 console.error("Portal attendance sync during refresh failed:", portalErr);
                 if (portalErr instanceof AuthError && isBadCredentials(portalErr)) {
                   authFailed = true;
-                  window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
-                } else {
-                  window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
                 }
               }
-            } else {
-              // No portal credentials available! Request portal login from the UI
-              window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
             }
+          }
+
+          if (!portalSynced) {
+            window.dispatchEvent(new CustomEvent("skipp:request-portal-login"));
           }
         }
 
@@ -1184,7 +1308,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setRefreshing(false);
     }
-  }, [creds, portalCreds, snapshot, loginSource, installSnapshot, portalAtt, getPortalCredentials, autoImportAttendance, refreshPortalAttendance]);
+  }, [creds, portalCreds, snapshot, loginSource, installSnapshot, portalAtt, getPortalCredentials, autoImportAttendance, refreshPortalAttendance, syncWithExtension, portalRequiresGoogleSso]);
 
   // The attendance and marks actually on screen, and where they came from.
   // Its own memo so the update detector below can watch exactly this and
@@ -1257,6 +1381,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       canImportAttendance: true, // we can always try to import via OCR
       importAttendance,
       importAttendanceHtml,
+      applyPortalSnapshot,
+      extensionInstalled,
+      portalRequiresGoogleSso,
+      syncWithExtension,
       autoImportAttendance,
       clearImportedAttendance,
       portalAtt,
@@ -1421,6 +1549,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     portalAtt,
     importAttendance,
     importAttendanceHtml,
+    applyPortalSnapshot,
+    extensionInstalled,
+    portalRequiresGoogleSso,
+    syncWithExtension,
     autoImportAttendance,
     clearImportedAttendance,
     shown,
