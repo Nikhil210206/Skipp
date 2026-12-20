@@ -16,9 +16,11 @@ import { IconTrash } from "@/components/Icons";
 import { useSession } from "@/context/SessionContext";
 import {
   AuthError,
+  PortalError,
   initStudentPortalLogin,
   type StudentPortalCaptchaResponse,
 } from "@/lib/api";
+import { PortalGoogleSync } from "@/components/PortalGoogleSync";
 import {
   savePortalCredentials,
   loadPortalCredentials,
@@ -41,9 +43,12 @@ export function ImportAttendanceAction({
     portalCreds,
     autoImportAttendance,
     importAttendance,
+    extensionInstalled,
+    portalRequiresGoogleSso,
     loginSource,
   } = useSession();
   const [open, setOpen] = useState(false);
+  const [googleSsoDetected, setGoogleSsoDetected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
@@ -62,6 +67,12 @@ export function ImportAttendanceAction({
       const data = await initStudentPortalLogin();
       setCaptchaSession(data);
     } catch (e) {
+      if (e instanceof PortalError && e.code === "google_sso_required") {
+        setGoogleSsoDetected(true);
+        setCaptchaError(null);
+        setError(null);
+        return;
+      }
       console.error("Failed to load captcha:", e);
       setCaptchaError(
         e instanceof Error ? e.message : "Failed to load captcha. Tap to try again."
@@ -70,6 +81,9 @@ export function ImportAttendanceAction({
       setLoadingCaptcha(false);
     }
   };
+
+  const useGoogleSso =
+    portalRequiresGoogleSso || extensionInstalled || googleSsoDetected;
 
   useEffect(() => {
     const handleRequestLogin = async () => {
@@ -194,25 +208,34 @@ export function ImportAttendanceAction({
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title="Sign in to the Student Portal"
+        title={useGoogleSso ? "Sync with Google" : "Sign in to the Student Portal"}
       >
-        <PortalSignInForm
-          idPrefix="portal"
-          type={type}
-          username={username}
-          setUsername={setUsername}
-          password={password}
-          setPassword={setPassword}
-          captchaSession={captchaSession}
-          captchaInput={captchaInput}
-          setCaptchaInput={setCaptchaInput}
-          loadingCaptcha={loadingCaptcha}
-          captchaError={captchaError}
-          onReload={() => void loadManualCaptcha()}
-          error={error}
-          busy={busy}
-          onSubmit={runLogin}
-        />
+        {useGoogleSso ? (
+          <PortalGoogleSync
+            active={open}
+            onSuccess={() => setOpen(false)}
+            onDismiss={() => setOpen(false)}
+            dismissLabel="Close"
+          />
+        ) : (
+          <PortalSignInForm
+            idPrefix="portal"
+            type={type}
+            username={username}
+            setUsername={setUsername}
+            password={password}
+            setPassword={setPassword}
+            captchaSession={captchaSession}
+            captchaInput={captchaInput}
+            setCaptchaInput={setCaptchaInput}
+            loadingCaptcha={loadingCaptcha}
+            captchaError={captchaError}
+            onReload={() => void loadManualCaptcha()}
+            error={error}
+            busy={busy}
+            onSubmit={runLogin}
+          />
+        )}
       </Sheet>
     </>
   );
@@ -329,10 +352,14 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
     autoImportAttendance,
     importAttendance,
     clearImportedAttendance,
+    extensionInstalled,
+    portalRequiresGoogleSso,
+    syncWithExtension,
     refresh,
     loginSource,
   } = useSession();
   const [busy, setBusy] = useState(false);
+  const [googleSsoDetected, setGoogleSsoDetected] = useState(false);
   const [status, setStatus] = useState<"idle" | "updating" | "updated" | "no_new_data">("idle");
   const [notice, setNotice] = useState<string | null>(null);
   const isBehind = type === "attendance" && isPortalDateBehindToday(reportedPeriod);
@@ -357,6 +384,12 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
       const data = await initStudentPortalLogin();
       setCaptchaSession(data);
     } catch (e) {
+      if (e instanceof PortalError && e.code === "google_sso_required") {
+        setGoogleSsoDetected(true);
+        setCaptchaError(null);
+        setError(null);
+        return;
+      }
       console.error("Failed to load portal captcha:", e);
       setCaptchaError(
         e instanceof Error ? e.message : "Failed to load captcha. Tap to try again."
@@ -365,6 +398,9 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
       setLoadingCaptcha(false);
     }
   };
+
+  const useGoogleSso =
+    portalRequiresGoogleSso || extensionInstalled || googleSsoDetected;
 
   useEffect(() => () => {
     if (disarmTimer.current) clearTimeout(disarmTimer.current);
@@ -412,6 +448,47 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
 
   const handleUpdate = async () => {
     if (busy || status === "updating") return;
+
+    if (extensionInstalled) {
+      setBusy(true);
+      setStatus("updating");
+      setError(null);
+      try {
+        let extState = await syncWithExtension(false);
+        if (extState === "needs_login") {
+          extState = await syncWithExtension(true);
+        }
+        if (extState === "synced") {
+          const behind = type === "attendance" && isPortalDateBehindToday(reportedPeriod);
+          if (behind) {
+            setStatus("no_new_data");
+            setNotice("Synced with portal just now · Today's attendance hasn't been posted by faculty yet.");
+          } else {
+            setStatus("updated");
+            setNotice(null);
+          }
+          if (updatedTimer.current) clearTimeout(updatedTimer.current);
+          updatedTimer.current = setTimeout(() => {
+            setStatus("idle");
+            setNotice(null);
+          }, 4000);
+          return;
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not sync via extension.");
+      } finally {
+        setBusy(false);
+        setStatus("idle");
+      }
+      setOpen(true);
+      return;
+    }
+
+    if (useGoogleSso) {
+      setError(null);
+      setOpen(true);
+      return;
+    }
 
     let creds = portalCreds && !isRegistrationNumber(portalCreds.username) ? portalCreds : null;
     if (!creds) {
@@ -623,25 +700,49 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title="Sign in to the Student Portal"
+        title={useGoogleSso ? "Sync with Google" : "Sign in to the Student Portal"}
       >
-        <PortalSignInForm
-          idPrefix="portal-update"
-          type={type}
-          username={username}
-          setUsername={setUsername}
-          password={password}
-          setPassword={setPassword}
-          captchaSession={captchaSession}
-          captchaInput={captchaInput}
-          setCaptchaInput={setCaptchaInput}
-          loadingCaptcha={loadingCaptcha}
-          captchaError={captchaError}
-          onReload={() => void loadManualCaptcha()}
-          error={error}
-          busy={busy}
-          onSubmit={runLogin}
-        />
+        {useGoogleSso ? (
+          <PortalGoogleSync
+            active={open}
+            onSuccess={() => {
+              setOpen(false);
+              const behind = type === "attendance" && isPortalDateBehindToday(reportedPeriod);
+              if (behind) {
+                setStatus("no_new_data");
+                setNotice("Synced with portal just now · Today's attendance hasn't been posted by faculty yet.");
+              } else {
+                setStatus("updated");
+                setNotice(null);
+              }
+              if (updatedTimer.current) clearTimeout(updatedTimer.current);
+              updatedTimer.current = setTimeout(() => {
+                setStatus("idle");
+                setNotice(null);
+              }, 4000);
+            }}
+            onDismiss={() => setOpen(false)}
+            dismissLabel="Close"
+          />
+        ) : (
+          <PortalSignInForm
+            idPrefix="portal-update"
+            type={type}
+            username={username}
+            setUsername={setUsername}
+            password={password}
+            setPassword={setPassword}
+            captchaSession={captchaSession}
+            captchaInput={captchaInput}
+            setCaptchaInput={setCaptchaInput}
+            loadingCaptcha={loadingCaptcha}
+            captchaError={captchaError}
+            onReload={() => void loadManualCaptcha()}
+            error={error}
+            busy={busy}
+            onSubmit={runLogin}
+          />
+        )}
       </Sheet>
     </>
   );

@@ -187,6 +187,15 @@ class PortalSession:
     async def load_captcha(self) -> Dict[str, any]:
         r = await self.client.get(LOGIN_PAGE_URL)
         text = r.text
+        lower = text.lower()
+        if (
+            ("g_id_onload" in lower or "/srmiststudentportal/slogin" in lower)
+            and "login_form" not in lower
+            and "scaptchaservlet" not in lower
+        ):
+            raise StudentPortalClientError(
+                "google_sso_required: SRM Student Portal now requires Google Sign-In (@srmist.edu.in)."
+            )
         m = (
             re.search(r"window\.SECURE_CONFIG\s*=\s*\{[^}]*?nonce\s*:\s*'([^']+)'", text)
             or re.search(r"window\.SECURE_CONFIG\s*=\s*window\.SECURE_CONFIG\s*\|\|\s*\{\};\s*window\.SECURE_CONFIG\.nonce\s*=\s*'([^']+)'", text)

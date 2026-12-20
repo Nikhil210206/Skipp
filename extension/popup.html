@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skipp Sync</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        width: 280px;
+        padding: 16px;
+        background: #0d0d0f;
+        color: #f4f4f5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 14px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #a1a1aa;
+      }
+      button {
+        width: 100%;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 10px;
+        background: #f4f4f5;
+        color: #09090b;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      button.secondary {
+        margin-top: 8px;
+        background: #18181b;
+        color: #e4e4e7;
+        border: 1px solid #27272a;
+      }
+      #status {
+        margin-top: 10px;
+        font-size: 12px;
+        color: #a1a1aa;
+        min-height: 16px;
+      }
+      #status.ok {
+        color: #4ade80;
+      }
+      #status.err {
+        color: #f87171;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Skipp Sync</h1>
+    <p>Automatically syncs SRM Student Portal attendance and marks when you open Skipp.</p>
+    <button id="syncBtn">Sign in &amp; Check Portal</button>
+    <button id="openSkippBtn" class="secondary">Open Skipp</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

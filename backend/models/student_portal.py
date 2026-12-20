@@ -36,6 +36,14 @@ class StudentPortalParseRequest(_CamelModel):
         default=None, description="studentInternalMarkDetails.jsp body, if fetched"
     )
 
+
+class StudentPortalHandoffRequest(_CamelModel):
+    """Cross-context mobile handoff payload (e.g. Safari bookmarklet -> iOS PWA)."""
+
+    token: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    attendance_html: str | None = Field(default=None)
+    marks_html: str | None = Field(default=None)
+
 class StudentPortalCaptchaResponse(_CamelModel):
     """The initialized session and captcha image for a backend login."""
     session_cookie: str
@@ -97,3 +105,10 @@ class StudentPortalSnapshot(_CamelModel):
         description="Active JSESSIONID cookie string for background automatic sync",
     )
     fetched_at: str = Field(description="ISO timestamp of this parse")
+
+
+class StudentPortalHandoffStatus(_CamelModel):
+    """Polling response for a pending mobile handoff token."""
+
+    ready: bool
+    snapshot: StudentPortalSnapshot | None = None
