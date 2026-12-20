@@ -43,6 +43,7 @@ import {
 import {
   decodePortalSyncHash,
   detectExtension,
+  loadSyncKey,
   requestExtensionSync,
 } from "@/lib/portalBridge";
 import {
@@ -814,14 +815,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         window.history.replaceState(null, "", cleanUrl);
 
         if (!payload || cancelled) return;
-        await importAttendanceHtml(payload.attendanceHtml, payload.marksHtml);
-        if (handoffToken) {
+        const isCrossContextHandoff = Boolean(handoffToken && handoffToken !== loadSyncKey());
+        if (isCrossContextHandoff && handoffToken) {
+          // Run handoff independently so a local Safari tab error (e.g. not
+          // signed into Skipp inside Safari) cannot drop the PWA's snapshot.
           void submitPortalHandoff(
             handoffToken,
             payload.attendanceHtml,
             payload.marksHtml,
-          ).catch(() => {});
+          ).catch((e) => {
+            console.warn("Failed to submit portal handoff:", e);
+          });
         }
+        await importAttendanceHtml(payload.attendanceHtml, payload.marksHtml);
       } catch (e) {
         console.warn("Failed to process portal bookmarklet payload:", e);
       }

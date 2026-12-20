@@ -8,7 +8,7 @@ import { pollPortalHandoff } from "@/lib/api";
 import {
   buildPortalBookmarklet,
   clearPendingHandoff,
-  createHandoffToken,
+  getOrCreateSyncKey,
   HANDOFF_MAX_AGE_MS,
   loadPendingHandoff,
   PORTAL_LOGIN_URL,
@@ -40,13 +40,14 @@ export function PortalGoogleSync({
   const [showFallback, setShowFallback] = useState(false);
   const [pastedHtml, setPastedHtml] = useState("");
 
-  // This modal unmounts whenever it closes, and iOS evicts the installed PWA
-  // while the student is signing in over in Safari. A token minted per mount
-  // therefore never matches the one the bookmarklet submitted, and the poll
-  // runs out its 15 minutes receiving nothing. Restore a live token instead,
-  // and resume listening if one is already pending.
-  const [handoffToken] = useState(
-    () => loadPendingHandoff()?.token ?? createHandoffToken(),
+  // Reuse a persistent per-device sync key so students only save the
+  // bookmarklet once and future syncs still match this PWA. Separate
+  // localStorage tracking (`loadPendingHandoff`) persists the active listening
+  // window across iOS PWA evictions while signing in over in Safari.
+  const [handoffToken] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : (loadPendingHandoff()?.token ?? getOrCreateSyncKey()),
   );
   const [waitingHandoff, setWaitingHandoff] = useState(
     () => loadPendingHandoff() !== null,
@@ -59,26 +60,35 @@ export function PortalGoogleSync({
   );
 
   const bookmarkletHref = useMemo(
-    () => buildPortalBookmarklet(origin, waitingHandoff ? handoffToken : undefined),
-    [origin, waitingHandoff, handoffToken],
+    () => buildPortalBookmarklet(origin, handoffToken || undefined),
+    [origin, handoffToken],
   );
 
   // Poll backend handoff token when user opens Student Portal from Mobile PWA.
   useEffect(() => {
-    if (!active || !waitingHandoff) return;
+    if (!active || !waitingHandoff || !handoffToken) return;
     let cancelled = false;
 
     // The token is only collectable while the backend still holds the snapshot
-    // (same 15-minute TTL). Past that, polling can only ever come back empty —
-    // e.g. the backend restarted and dropped its in-process store. Stop and say
-    // so rather than showing "Listening..." forever.
+    // (same 15-minute TTL). Measure remaining time from `savedAt` so reopening
+    // the modal or resuming after an iOS eviction does not stretch the window
+    // past the server's expiry.
+    const pending = loadPendingHandoff();
+    const remainingMs = pending
+      ? Math.max(0, HANDOFF_MAX_AGE_MS - (Date.now() - pending.savedAt))
+      : HANDOFF_MAX_AGE_MS;
+
     const giveUp = () => {
       if (cancelled) return;
       clearPendingHandoff();
       setWaitingHandoff(false);
-      setError("That sync window expired. Tap Copy Bookmarklet to start again.");
+      setError("That sync window expired. Tap Open Student Portal to listen again.");
     };
-    const deadline = window.setTimeout(giveUp, HANDOFF_MAX_AGE_MS);
+    if (remainingMs <= 0) {
+      giveUp();
+      return;
+    }
+    const deadline = window.setTimeout(giveUp, remainingMs);
 
     const timer = window.setInterval(async () => {
       try {
@@ -130,14 +140,15 @@ export function PortalGoogleSync({
 
   const handleCopyBookmarklet = async () => {
     setError(null);
-    const code = buildPortalBookmarklet(origin, handoffToken);
+    const token = handoffToken || getOrCreateSyncKey();
+    const code = buildPortalBookmarklet(origin, token);
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      // Persist before listening: the bookmarklet carries this token, so the
-      // token has to survive the PWA being evicted while the student is over
-      // in Safari running it.
-      savePendingHandoff(handoffToken);
+      // Persist the active listening window so it survives iOS evicting the
+      // PWA while the student signs in over in Safari. The sync key itself is
+      // permanent on this device, so the saved bookmark stays reusable.
+      savePendingHandoff(token);
       setWaitingHandoff(true);
       window.setTimeout(() => setCopied(false), 3000);
     } catch {
@@ -146,7 +157,8 @@ export function PortalGoogleSync({
   };
 
   const handleOpenPortal = () => {
-    savePendingHandoff(handoffToken);
+    const token = handoffToken || getOrCreateSyncKey();
+    savePendingHandoff(token);
     setWaitingHandoff(true);
     window.open(PORTAL_LOGIN_URL, "_blank", "noopener");
   };
@@ -219,7 +231,7 @@ export function PortalGoogleSync({
             <ol className="space-y-1.5 text-callout text-text-2 list-decimal list-inside">
               <li>
                 Save a bookmark named <strong>Skipp Sync</strong> and paste the
-                copied script as its URL (once).
+                copied script as its URL (one-time setup — reuse it anytime).
               </li>
               <li>
                 Open the Student Portal and sign in with your{" "}

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from typing import Optional
@@ -875,10 +876,13 @@ def sp_handoff_submit(req: StudentPortalHandoffRequest, request: Request) -> Stu
     return snap
 
 
+_HANDOFF_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
 @app.get("/sp/handoff/{token}", response_model=StudentPortalHandoffStatus)
 def sp_handoff_poll(token: str) -> StudentPortalHandoffStatus:
     """Retrieve and consume a pending mobile handoff snapshot once."""
-    if not token or len(token) < 16 or len(token) > 64:
+    if not token or not _HANDOFF_TOKEN_RE.match(token):
         raise _fail(400, "invalid_token", "Invalid sync handoff token.")
     now = time.monotonic()
     _prune_handoff_store(now)

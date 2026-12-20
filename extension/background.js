@@ -1,6 +1,5 @@
 const SP_BASE = "https://sp.srmist.edu.in/srmiststudentportal";
 const LOGIN_URL = `${SP_BASE}/students/loginManager/youLogin.jsp`;
-const HRD_URL = `${SP_BASE}/students/template/HRDSystem.jsp`;
 const ATTENDANCE_URL = `${SP_BASE}/students/report/studentAttendanceDetails.jsp`;
 const MARKS_URL = `${SP_BASE}/students/report/studentInternalMarkDetails.jsp`;
 const INNER_MARKS_URL = `${SP_BASE}/students/report/studentInternalMarkDetailsInner.jsp`;
@@ -143,7 +142,6 @@ async function openInteractiveLoginAndFetch() {
   if (activeLoginPromise) return activeLoginPromise;
 
   activeLoginPromise = new Promise(async (resolve) => {
-    let winId = null;
     let tabId = null;
     let settled = false;
 
@@ -200,7 +198,6 @@ async function openInteractiveLoginAndFetch() {
         height: 680,
         focused: true,
       });
-      winId = win?.id ?? null;
       tabId = win?.tabs?.[0]?.id ?? null;
       if (tabId === null) {
         throw new Error("Could not open sign-in window.");

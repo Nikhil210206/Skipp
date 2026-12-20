@@ -459,6 +459,7 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
           extState = await syncWithExtension(true);
         }
         if (extState === "synced") {
+          setBusy(false);
           const behind = type === "attendance" && isPortalDateBehindToday(reportedPeriod);
           if (behind) {
             setStatus("no_new_data");
@@ -476,10 +477,9 @@ export function PortalSourceNote({ type = "attendance" }: { type?: "attendance" 
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not sync via extension.");
-      } finally {
-        setBusy(false);
-        setStatus("idle");
       }
+      setBusy(false);
+      setStatus("idle");
       setOpen(true);
       return;
     }

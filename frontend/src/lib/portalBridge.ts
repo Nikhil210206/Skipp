@@ -33,18 +33,39 @@ export function createHandoffToken(): string {
 }
 
 /**
- * The mobile handoff spans two storage contexts: the student signs in inside
- * Safari, then the installed PWA polls for the result. iOS routinely evicts the
- * PWA while that happens, so the token has to outlive the component instance —
- * a fresh token on remount can never match the one the bookmarklet submitted,
- * and the poll would run forever without receiving anything.
- *
- * Kept in localStorage, bounded by the same window the backend holds the
- * snapshot (15 minutes).
+ * Persistent per-device sync key embedded in the user's saved bookmarklet so
+ * they only have to create the bookmark ONCE instead of re-copying a fresh
+ * one-time token on every future sync.
  */
+const SYNC_KEY_STORAGE = "skipp.portal_sync_key";
 const HANDOFF_KEY = "skipp.portal_handoff";
 /** Also the poll deadline: matches the backend's handoff TTL of 900s. */
 export const HANDOFF_MAX_AGE_MS = 15 * 60 * 1000;
+
+export function loadSyncKey(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const existing = localStorage.getItem(SYNC_KEY_STORAGE);
+    if (existing && /^[A-Za-z0-9_-]{16,64}$/.test(existing)) {
+      return existing;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getOrCreateSyncKey(): string {
+  const existing = loadSyncKey();
+  if (existing) return existing;
+  const created = createHandoffToken();
+  try {
+    localStorage.setItem(SYNC_KEY_STORAGE, created);
+  } catch {
+    /* storage full or unavailable, non-fatal */
+  }
+  return created;
+}
 
 export interface PendingHandoff {
   token: string;
@@ -242,8 +263,9 @@ while((x=re.exec(mh))!==null){
 const args=x[1].split(',').map(s=>s.trim().replace(/^['"]|['"]$/g,''));
 if(args.length>=3&&args[0]&&!seen.has(args[0])){
 seen.add(args[0]);
+const esc=v=>String(v||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 jobs.push(p(b+'/studentInternalMarkDetailsInner.jsp',new URLSearchParams({iden:'1',hdnSubjectId:args[0],status:args[3]||'2'}).toString())
-.then(ih=>ih&&ih.toLowerCase().includes('<table')?'<div class="skipp-inner-marks" data-subject-code="'+args[1]+'" data-subject-desc="'+args[2]+'" data-subject-id="'+args[0]+'">'+ih+'</div>':'').catch(()=>''));
+.then(ih=>ih&&ih.toLowerCase().includes('<table')?'<div class="skipp-inner-marks" data-subject-code="'+esc(args[1])+'" data-subject-desc="'+esc(args[2])+'" data-subject-id="'+esc(args[0])+'">'+ih+'</div>':'').catch(()=>''));
 }}
 const blocks=(await Promise.all(jobs)).filter(Boolean);
 m=blocks.length?mh+'<!-- SKIPP INNER MARKS START -->'+blocks.join('')+'<!-- SKIPP INNER MARKS END -->':mh;
